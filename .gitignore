@@ -9,3 +9,7 @@ db.sqlite3
 
 # Personal study materials (source for cards, not part of the project)
 /my content/
+
+# Local login data, never commit
+description/login.md
+/media/
