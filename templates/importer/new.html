@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% load web_extras %}
+{% block title %}{{ t.imp_title }}{% endblock %}
+{% block content %}
+<div class="top">
+    <span class="side"><a class="icon-link" href="{% url 'web:library' %}">✕</a></span>
+    <span class="title">{{ t.imp_title }}</span><span class="side right"></span>
+</div>
+<p class="muted small">{{ t.imp_intro }}</p>
+<div class="imp-provider">
+    <span>{{ provider_line }}</span>
+    <a href="{% url 'importer:settings' %}">{{ t.imp_settings }}</a>
+</div>
+<form method="post" enctype="multipart/form-data" class="stack" data-import-form>{% csrf_token %}
+    <label class="imp-drop" data-drop>
+        <input type="file" name="files" multiple accept=".pdf,.fb2,.txt,.md,.html,.htm,.png,.jpg,.jpeg,.webp" hidden>
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <b data-drop-label>{{ t.imp_choose }}</b>
+        <span class="muted small">{{ t.imp_formats }}</span>
+    </label>
+    <label class="label" for="topic">{{ t.imp_topic }}</label>
+    <select class="select" name="topic" id="topic">
+        <option value="">{{ t.imp_topic_later }}</option>
+        {% for c in topics %}<option value="{{ c.uuid }}">{{ c.name }}</option>{% endfor %}
+    </select>
+    <label class="label" for="language">{{ t.imp_language }}</label>
+    <select class="select" name="language" id="language">
+        <option value="ru"{% if lang_default == 'ru' %} selected{% endif %}>Русский</option>
+        <option value="en"{% if lang_default == 'en' %} selected{% endif %}>English</option>
+        <option value="source">{{ t.imp_language_source }}</option>
+    </select>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <button class="btn" type="submit"{% if not ready %} disabled{% endif %}>{{ t.imp_start }}</button>
+</form>
+{% if jobs %}
+<div class="section">{{ t.imp_recent }}</div>
+<div class="list">
+    {% for j in jobs %}
+    <a class="row" href="{% url 'importer:job' j.uuid %}">
+        <div class="main"><div class="title">{{ j.filename }}</div>
+            <div class="sub">{{ j.created_at|date:"d.m.Y H:i" }} · {% if j.status == 'done' %}{{ t.imp_cards_n|fill:j.n }}{% elif j.status == 'failed' %}{{ t.imp_failed }}{% else %}{{ t.imp_running }}{% endif %}</div></div>
+        <span class="chev">›</span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

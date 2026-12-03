@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}{{ job.filename }}{% endblock %}
+{% block content %}
+<div class="top">
+    <span class="side"><a class="icon-link" href="{% url 'importer:new' %}">✕</a></span>
+    <span class="title">{{ job.filename }}</span><span class="side right"></span>
+</div>
+{% if error %}
+    <h1>{{ t.imp_failed }}</h1>
+    <p>{{ error }}</p>
+    <div class="btn-row" style="margin-top:20px">
+        <a class="btn ghost" href="{% url 'importer:new' %}">{{ t.imp_try_again }}</a>
+        <form method="post" action="{% url 'importer:delete' job.uuid %}">{% csrf_token %}<button class="btn ghost" type="submit">{{ t.imp_delete }}</button></form>
+    </div>
+{% else %}
+    <div class="imp-progress" data-poll="{% url 'importer:status' job.uuid %}">
+        <div class="spinner"></div>
+        <h1 style="margin-top:18px">{{ t.imp_reading }}</h1>
+        <div class="bar"><i data-bar style="width:{% if job.pages_total %}{% widthratio job.pages_done job.pages_total 100 %}{% else %}3{% endif %}%"></i></div>
+        <p class="muted" data-progress data-template="{{ t.imp_progress }}" >{{ progress }}</p>
+        <p class="muted small">{{ t.imp_progress_hint }}</p>
+    </div>
+{% endif %}
+{% endblock %}

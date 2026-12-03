@@ -14,6 +14,7 @@
 <div class="section">{{ t.profile_study }}</div>
 <div class="list">
     <a class="row" href="{% url 'web:algorithm' %}"><div class="main title">{{ t.profile_algorithm }}</div><span class="chev">›</span></a>
+    <a class="row" href="{% url 'importer:settings' %}"><div class="main title">{{ t.profile_ai }}</div><span class="chev">›</span></a>
     <form method="post" action="{% url 'web:test_mode' %}" class="row">{% csrf_token %}
         <div class="main title">{{ t.profile_test_mode }}</div>
         <button class="chip{% if test_mode %} on{% endif %}" type="submit">{% if test_mode %}{{ t.on }}{% else %}{{ t.off }}{% endif %}</button>

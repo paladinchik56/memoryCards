@@ -13,3 +13,4 @@ db.sqlite3
 # Local login data, never commit
 description/login.md
 /media/
+.env

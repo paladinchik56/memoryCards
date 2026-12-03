@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load web_extras %}
+{% block title %}{{ t.ai_title }}{% endblock %}
+{% block content %}
+<div class="top">
+    <span class="side"><a class="icon-link" href="{% url 'web:profile' %}">✕</a></span>
+    <span class="title">{{ t.ai_title }}</span><span class="side right"></span>
+</div>
+<p class="muted small">{{ t.ai_intro }}</p>
+<form method="post" class="stack">{% csrf_token %}
+    <label class="label" for="provider">{{ t.ai_provider }}</label>
+    <select class="select" name="provider" id="provider">{% for v, name in providers %}<option value="{{ v }}"{% if v == own.provider %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    <label class="label" for="key">{{ t.ai_key }}</label>
+    <input class="field" type="password" name="key" id="key" autocomplete="off" placeholder="{% if own.key_hint %}{{ t.ai_key_set }} {{ own.key_hint }}{% else %}{{ t.ai_key_placeholder }}{% endif %}">
+    <label class="label" for="model">{{ t.ai_model }}</label>
+    {% if models %}
+    <select class="select" name="model" id="model">{% for m in models %}<option value="{{ m }}"{% if m == own.model %} selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+    {% else %}
+    <input class="field" name="model" id="model" value="{{ own.model }}" placeholder="{{ t.ai_model_placeholder }}">
+    {% endif %}
+    <button class="btn" type="submit" style="margin-top:16px">{{ t.ai_save }}</button>
+    {% if own.key_hint %}<button class="text-btn" name="op" value="remove" type="submit">{{ t.ai_remove }}</button>{% endif %}
+</form>
+<div class="section">{{ t.ai_where }}</div>
+<div class="prose small">
+    <p>{{ t.ai_where_claude }}</p>
+    <p>{{ t.ai_where_openai }}</p>
+    <p class="muted">{{ t.ai_subscription }}</p>
+    {% if server_key %}<p class="muted">{{ t.ai_server|fill:server_pages }}</p>{% endif %}
+</div>
+{% endblock %}

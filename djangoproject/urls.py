@@ -31,7 +31,8 @@ urlpatterns = [
     path('accounts/', include('accounts.urls')),
     path('api/', include('api.urls')),
     path('', web_views.home, name='home'),
+    path('', include('importer.urls')),
     path('', include('web.urls')),
     # Card pictures. The project runs on runserver (no separate web server), so Django serves them.
-    re_path(r'^media/(?P<path>card_images/.+)$', lambda request, path: serve(request, path, settings.MEDIA_ROOT)),
+    re_path(r'^media/(?P<path>(?:card_images|import_pages)/.+)$', lambda request, path: serve(request, path, settings.MEDIA_ROOT)),
 ]

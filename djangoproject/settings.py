@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'cards',
     'api',
     'web',
+    'importer',
 ]
 
 # Mobile app API (/api/): token auth only -- no session/CSRF on the API.
@@ -156,6 +157,15 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+
+# AI import (importer/). The server's own key, used for users without a key of their own.
+AI_SERVER_PROVIDER = os.environ.get('AI_SERVER_PROVIDER', 'anthropic')
+AI_SERVER_KEY = os.environ.get('AI_SERVER_KEY') or os.environ.get('ANTHROPIC_API_KEY', '')
+AI_SERVER_MODEL = os.environ.get('AI_SERVER_MODEL', '')
+AI_SERVER_DAILY_PAGES = int(os.environ.get('AI_SERVER_DAILY_PAGES', '150'))
+AI_IMPORT_MAX_BYTES = 40 * 1024 * 1024
+# Tests run the import in the request instead of a background thread.
+AI_IMPORT_SYNC = False
 
 # Auth redirects
 # https://docs.djangoproject.com/en/6.1/ref/settings/#login-redirect-url
