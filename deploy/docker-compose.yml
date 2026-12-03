@@ -1,0 +1,42 @@
+# Production: https://<SITE_ADDRESS>/ — see description/deploy.md.
+# Runs on the server from /srv/cards/app/deploy; data lives in /srv/cards/data (not in the image).
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file: /srv/cards/.env          # secrets, only on the server
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_DB_PATH: /data/db.sqlite3
+      DJANGO_MEDIA_ROOT: /data/media
+      DJANGO_STATIC_ROOT: /app/staticfiles
+    volumes:
+      - /srv/cards/data:/data
+      - static:/app/staticfiles
+    expose:
+      - "8000"                          # only Caddy reaches it
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - static:/srv/static:ro
+      - /srv/cards/data/media:/srv/media:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  static:
+  caddy_data:
+  caddy_config:

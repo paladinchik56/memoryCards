@@ -1,0 +1,17 @@
+.git/
+.venv/
+.idea/
+.claude/
+.mcp.json
+.env
+__pycache__/
+*.pyc
+/db.sqlite3
+/db.sqlite3-*
+/media/
+/staticfiles/
+/my content/
+/description/
+/mobile/
+/docs/
+node_modules/

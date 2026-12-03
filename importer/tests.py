@@ -198,3 +198,68 @@ class ImportTests(TestCase):
         self.client.force_login(bob)
         self.assertEqual(self.client.get(reverse('importer:job', args=[job.uuid])).status_code, 404)
         self.assertEqual(self.client.post(reverse('importer:draft_update', args=[job.uuid, 0]), {'selected': '0'}).status_code, 404)
+
+
+@override_settings(AI_IMPORT_SYNC=True, AI_SERVER_KEY='')
+class ImportApiTests(TestCase):
+    def setUp(self):
+        from rest_framework.authtoken.models import Token
+        from rest_framework.test import APIClient
+        self.media = tempfile.TemporaryDirectory()
+        self.override = override_settings(MEDIA_ROOT=self.media.name)
+        self.override.enable()
+        self.user = User.objects.create_user('alice@example.com', email='alice@example.com', password='pw12345')
+        Profile.objects.create(user=self.user, nickname='alice')
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION='Token ' + Token.objects.create(user=self.user).key)
+
+    def tearDown(self):
+        self.override.disable()
+        self.media.cleanup()
+
+    def test_no_key_then_full_flow(self):
+        r = self.api.get('/api/import/')
+        self.assertIsNone(r.json()['provider']['source'])
+        r = self.api.post('/api/import/', {'files': [SimpleUploadedFile('a.txt', b'text')]}, format='multipart')
+        self.assertEqual((r.status_code, r.json()['error']), (400, 'no_provider'))
+
+        with mock.patch.object(providers, 'make', return_value=FakeProvider()):
+            r = self.api.post('/api/ai-settings/', {'provider': 'anthropic', 'key': 'sk-ant-abcd9999'}, format='json')
+        self.assertEqual((r.json()['key_hint'], r.json()['model']), ('…9999', 'claude-opus-5-5'))
+        self.assertIn('claude-sonnet-5-5', r.json()['models'])
+
+        fake = FakeProvider([card(question='Узел', answer='Точка', quote='Узел'), card(question='Ветвь', answer='Участок')])
+        with mock.patch.object(providers, 'for_user', return_value=providers.Choice(fake, False)):
+            r = self.api.post('/api/import/', {'files': [SimpleUploadedFile('a.txt', 'Узел — точка.'.encode())],
+                                               'language': 'ru', 'topic': 'not-a-uuid'}, format='multipart')
+        self.assertEqual(r.status_code, 201)
+        uuid = r.json()['uuid']
+        detail = self.api.get(f'/api/import/{uuid}/').json()
+        self.assertEqual(detail['status'], 'done')
+        self.assertEqual([d['question'] for d in detail['drafts']], ['Узел', 'Ветвь'])
+        pages = self.api.get(f'/api/import/{uuid}/pages/').json()
+        self.assertEqual(pages[0]['drafts'][0]['position'], 0)
+        self.assertIn('Узел', pages[0]['text'])
+
+        r = self.api.patch(f'/api/import/{uuid}/d/1/', {'selected': False, 'answer': 'Участок цепи'}, format='json')
+        self.assertEqual((r.json()['selected'], r.json()['answer']), (False, 'Участок цепи'))
+        with mock.patch.object(providers, 'for_user', return_value=providers.Choice(fake, False)):
+            r = self.api.post(f'/api/import/{uuid}/d/0/action/', {'op': 'shorter'}, format='json')
+        self.assertEqual(r.json()['proposal'], 'Short.')
+        r = self.api.post(f'/api/import/{uuid}/add/', {'topic': 'new', 'new_name': 'ET1', 'blitz': True}, format='json')
+        self.assertEqual(r.json()['added'], 1)
+        c = Card.objects.get(user=self.user)
+        self.assertEqual((c.question, c.collection.name, c.in_pool), ('Узел', 'ET1', True))
+        self.assertEqual(str(c.collection.uuid), r.json()['collection'])
+
+        self.assertEqual(self.api.delete(f'/api/import/{uuid}/').status_code, 204)
+        self.assertEqual(self.api.get(f'/api/import/{uuid}/').status_code, 404)
+
+    def test_provider_error_on_rewrite(self):
+        AiSettings.objects.create(user=self.user, key_encrypted=keystore.encrypt('k'))
+        fake = FakeProvider([card()])
+        with mock.patch.object(providers, 'for_user', return_value=providers.Choice(fake, False)):
+            uuid = self.api.post('/api/import/', {'files': [SimpleUploadedFile('a.txt', b'x')]}, format='multipart').json()['uuid']
+        with mock.patch.object(providers, 'for_user', return_value=providers.Choice(FakeProvider(error='rate'), False)):
+            r = self.api.post(f'/api/import/{uuid}/d/0/action/', {'op': 'precise'}, format='json')
+        self.assertEqual((r.status_code, r.json()['error']), (502, 'rate'))

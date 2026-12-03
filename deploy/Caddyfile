@@ -1,0 +1,33 @@
+# HTTPS certificate is obtained automatically for SITE_ADDRESS.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	# Static files and card / import pictures straight from disk.
+	# Only these two media folders are public (file names are random).
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+	@media path /media/card_images/* /media/import_pages/*
+	handle @media {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+	handle /media/* {
+		respond 404
+	}
+
+	handle {
+		request_body {
+			max_size 45MB
+		}
+		reverse_proxy web:8000
+	}
+}

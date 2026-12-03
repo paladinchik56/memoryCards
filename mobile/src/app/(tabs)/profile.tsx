@@ -85,6 +85,7 @@ export default function Profile() {
 
         <Section title={t('profile.study')} />
         <Row title={t('profile.algorithm')} onPress={() => router.push('/algorithm')} />
+        {guest ? null : <Row title={t('ai.title')} onPress={() => router.push('/ai-settings')} />}
         <Row title={t('profile.reminder')} value={reminder ?? t('reminder.off')} onPress={() => setPicker('reminder')} />
 
         <Section title={t('profile.app')} />

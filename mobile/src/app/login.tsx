@@ -8,11 +8,12 @@ import { ApiError } from '@/lib/api';
 import { OtherAccountData, useSession } from '@/lib/session';
 import { useSettings } from '@/lib/settings';
 
-/** In development the Django server usually runs on the same computer as Metro. */
+/** The production server (app.json extra.defaultServer); else, in development, the computer running Metro. */
 function guessServer(): string {
+  const configured = Constants.expoConfig?.extra?.defaultServer as string | undefined;
+  if (configured) return configured;
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
-  if (host) return `http://${host}:8000`;
-  return (Constants.expoConfig?.extra?.defaultServer as string | undefined) ?? 'http://192.168.0.1:8000';
+  return host ? `http://${host}:8000` : 'http://192.168.0.1:8000';
 }
 
 export default function Login() {

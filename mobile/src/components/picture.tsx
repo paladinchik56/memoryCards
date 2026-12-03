@@ -65,9 +65,10 @@ export function CardPicture({ uri, masks, covered, maxHeight = 320 }: {
 }
 
 /** Picture of a card being added / edited. value null = no picture. */
-export function PictureEditor({ value, uri, onChange, onDrawing }: {
+export function PictureEditor({ value, uri, onChange, onDrawing, fixed }: {
   value: PictureDraft; /** what to show: the local copy or the server file */ uri: string | null;
   onChange: (v: PictureDraft) => void; /** true while a box is being drawn (disable the screen's scrolling) */ onDrawing?: (on: boolean) => void;
+  /** The picture is given (AI import): only the boxes can be changed. */ fixed?: boolean;
 }) {
   const { colors, t } = useSettings();
   const ratio = useRatio(uri);
@@ -159,9 +160,9 @@ export function PictureEditor({ value, uri, onChange, onDrawing }: {
       </View>
       <Muted style={{ fontSize: 13, lineHeight: 18 }}>{t('pic.help')}</Muted>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <SmallButton title={t('pic.replace')} onPress={() => void pick(false)} />
+        {fixed ? null : <SmallButton title={t('pic.replace')} onPress={() => void pick(false)} />}
         <SmallButton title={t('pic.clear')} onPress={() => onChange({ ...value, masks: [] })} disabled={!value.masks.length} />
-        <SmallButton title={t('pic.remove')} onPress={() => onChange(null)} />
+        {fixed ? null : <SmallButton title={t('pic.remove')} onPress={() => onChange(null)} />}
       </View>
       {error ? <Text style={{ color: colors.fg, fontSize: 13 }}>{error}</Text> : null}
     </View>

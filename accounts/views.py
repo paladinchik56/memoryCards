@@ -1,4 +1,4 @@
-import random
+import secrets
 import time
 
 from django.contrib import messages
@@ -17,7 +17,7 @@ CODE_TTL_SECONDS = 600
 
 
 def _generate_code():
-    return f'{random.randint(0, 999999):06d}'
+    return f'{secrets.randbelow(1_000_000):06d}'
 
 
 def _send_code_email(email, code):

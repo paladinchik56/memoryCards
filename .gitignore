@@ -14,3 +14,4 @@ db.sqlite3
 description/login.md
 /media/
 .env
+staticfiles/

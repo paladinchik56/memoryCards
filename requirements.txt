@@ -5,3 +5,4 @@ openai==3.63.0
 pypdfium2==5.15.2
 pillow==13.0.0
 cryptography==51.0.0
+gunicorn==27.0.1

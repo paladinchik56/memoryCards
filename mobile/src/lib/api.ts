@@ -20,15 +20,37 @@ export type SharedTopic = {
 };
 export type User = { nickname: string; email: string };
 
+/** AI import (importer/api.py on the server). */
+export type ImportProvider = { source: 'own' | 'server' | null; provider: string; provider_name: string; model: string; pages_left: number | null };
+export type ImportJob = {
+  uuid: string; filename: string; kind: 'pdf' | 'fb2' | 'txt' | 'html' | 'images';
+  status: 'pending' | 'running' | 'done' | 'failed'; error: string;
+  pages_total: number; pages_done: number; created_at: string; target: string | null; card_count: number;
+};
+export type DraftKind = 'definition' | 'formula' | 'command' | 'picture';
+export type Draft = {
+  position: number; kind: DraftKind; page: number | null;
+  question: string; answer: string; ai_question: string; ai_answer: string; proposal: string;
+  quote: string; quote_boxes: number[][]; confidence: 'high' | 'medium' | 'low';
+  image: string | null; masks: number[][]; selected: boolean; duplicate: boolean; added: boolean;
+};
+export type ImportPage = { number: number; title: string; image: string | null; width: number; height: number };
+export type ImportPageFull = ImportPage & { text: string; drafts: { position: number; question: string; quote: string; quote_boxes: number[][] }[] };
+export type AiSettings = {
+  provider: string; key_hint: string; model: string; models: string[];
+  providers: { value: string; name: string }[]; server: { available: boolean; daily_pages: number }; error?: string;
+};
+export type PickedFile = { uri: string; name: string; mimeType?: string | null };
+
 export function createApi(server: string, token: string | null) {
   const base = server.replace(/\/+$/, '');
 
-  async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  async function request<T>(path: string, method = 'GET', body?: unknown, timeout = 15000): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Token ${token}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = setTimeout(() => controller.abort(), timeout);
     let res: Response;
     try {
       res = await fetch(`${base}/api/${path}`, {
@@ -78,6 +100,39 @@ export function createApi(server: string, token: string | null) {
       if (!res.ok) throw new ApiError(res.status, data?.error ?? 'http');
       return data;
     },
+    imports: () => request<{ provider: ImportProvider; jobs: ImportJob[] }>('import/'),
+    /** Upload the file(s) and start an import. Errors: ApiError with code nofile/format/size/no_provider. */
+    startImport: async (files: PickedFile[], topic: string | null, language: string): Promise<ImportJob> => {
+      const form = new FormData();
+      for (const f of files) form.append('files', { uri: f.uri, name: f.name, type: f.mimeType || 'application/octet-stream' } as unknown as Blob);
+      if (topic) form.append('topic', topic);
+      form.append('language', language);
+      let res: Response;
+      try {
+        res = await fetch(`${base}/api/import/`, {
+          method: 'POST', body: form, headers: { Accept: 'application/json', ...(token ? { Authorization: `Token ${token}` } : {}) },
+        });
+      } catch {
+        throw new ApiError(0, 'network');
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new ApiError(res.status, data?.error ?? 'http');
+      return data;
+    },
+    importJob: (uuid: string) => request<ImportJob & { drafts: Draft[]; pages: ImportPage[] }>(`import/${uuid}/`),
+    importPages: (uuid: string) => request<ImportPageFull[]>(`import/${uuid}/pages/`, 'GET', undefined, 30000),
+    deleteImport: (uuid: string) => request<void>(`import/${uuid}/`, 'DELETE'),
+    updateDraft: (uuid: string, pos: number, changes: Partial<Pick<Draft, 'question' | 'answer' | 'kind' | 'selected' | 'masks'>>) =>
+      request<Draft>(`import/${uuid}/d/${pos}/`, 'PATCH', changes),
+    /** shorter / precise ask the AI (can take a while); take / keep / revert don't. */
+    draftAction: (uuid: string, pos: number, op: 'shorter' | 'precise' | 'take' | 'keep' | 'revert') =>
+      request<Draft>(`import/${uuid}/d/${pos}/action/`, 'POST', { op }, 120000),
+    selectAll: (uuid: string, selected: boolean) => request<{ selected: number }>(`import/${uuid}/select/`, 'POST', { selected }),
+    addImported: (uuid: string, topic: string, newName: string, blitz: boolean) =>
+      request<{ added: number; collection: string | null }>(`import/${uuid}/add/`, 'POST', { topic, new_name: newName, blitz }),
+    aiSettings: () => request<AiSettings>('ai-settings/'),
+    saveAiSettings: (body: { provider?: string; key?: string; model?: string; remove?: boolean }) =>
+      request<AiSettings>('ai-settings/', 'POST', body, 30000),
     subscribe: (shareToken: string, add: boolean) =>
       request<{ is_added: boolean }>(`shared/${shareToken}/subscribe/`, add ? 'POST' : 'DELETE'),
     addToBlitz: (shareToken: string, cards: string[], reset: string[]) =>
