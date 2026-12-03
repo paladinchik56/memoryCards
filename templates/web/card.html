@@ -5,10 +5,11 @@
     <span class="side"><a class="icon-link" href="{{ back }}">✕</a></span>
     <span class="title">{{ t.card_title }}</span><span class="side right"></span>
 </div>
-<form method="post" class="stack">{% csrf_token %}
+<form method="post" class="stack" enctype="multipart/form-data">{% csrf_token %}
     <input type="hidden" name="next" value="{{ back }}">
     <textarea class="field" name="question" placeholder="{{ t.add_question }}">{{ card.question }}</textarea>
-    <textarea class="field" name="answer" placeholder="{{ t.add_answer }}">{{ card.answer }}</textarea>
+    <textarea class="field" name="answer" placeholder="{{ t.add_answer_pic }}">{{ card.answer }}</textarea>
+    {% include 'web/_pic_editor.html' with image=card.image %}
     <p class="muted small">{{ status }}</p>
     <button class="btn" name="op" value="save">{{ t.card_save }}</button>
     {% if card.in_pool %}

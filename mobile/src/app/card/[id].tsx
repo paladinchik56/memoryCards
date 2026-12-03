@@ -4,8 +4,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 
+import { PictureEditor } from '@/components/picture';
 import { Muted, Pill, Screen, TopBar } from '@/components/ui';
-import { deleteCards, getCard, resetIntoPool, updateCard, type Card } from '@/lib/db';
+import { deleteCards, getCard, resetIntoPool, updateCard, type Card, type PictureDraft } from '@/lib/db';
+import { parseMasks, pictureUri } from '@/lib/picture';
 import { formatDuration } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useSettings } from '@/lib/settings';
@@ -14,25 +16,34 @@ export default function CardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
   const { colors, t } = useSettings();
-  const { scheduleSync } = useSession();
+  const { scheduleSync, auth } = useSession();
   const [card, setCard] = useState<Card | null>(null);
   const [question, setQuestion] = useState('');
   const [answerText, setAnswerText] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  const [picture, setPicture] = useState<PictureDraft>(null);
+  const [drawing, setDrawing] = useState(false);
 
   const load = useCallback(async () => {
     const c = await getCard(db, id);
     setCard(c);
-    if (c) { setQuestion(c.question); setAnswerText(c.answer); }
+    if (c) {
+      setQuestion(c.question);
+      setAnswerText(c.answer);
+      setPicture(c.image || c.local_image
+        ? { local: c.local_image, image: c.image, dirty: !!c.image_dirty, masks: parseMasks(c.masks) } : null);
+    }
   }, [db, id]);
   useEffect(() => { void load(); }, [load]);
 
   if (!card) return <Screen><TopBar left="x" onLeft={() => router.back()} /></Screen>;
 
-  const changed = question.trim() !== card.question || answerText.trim() !== card.answer;
+  const savedPicture = JSON.stringify(card.image || card.local_image ? [card.local_image, card.image, parseMasks(card.masks)] : null);
+  const changed = question.trim() !== card.question || answerText.trim() !== card.answer
+    || JSON.stringify(picture ? [picture.local, picture.image, picture.masks] : null) !== savedPicture;
   const save = async () => {
-    if (!question.trim() || !answerText.trim()) return setNote(t('add.empty'));
-    await updateCard(db, card.uuid, question, answerText);
+    if (!question.trim() || !(answerText.trim() || picture)) return setNote(t('add.empty'));
+    await updateCard(db, card.uuid, question, answerText, picture);
     scheduleSync();
     setNote(t('card.saved'));
     void load();
@@ -63,9 +74,13 @@ export default function CardScreen() {
     <Screen edges={['top', 'bottom']}>
       <TopBar left="x" onLeft={() => router.back()} title={t('card.title')} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40, gap: 12 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40, gap: 12 }} keyboardShouldPersistTaps="handled" scrollEnabled={!drawing}>
           <TextInput style={field} value={question} onChangeText={(v) => { setQuestion(v); setNote(null); }} placeholder={t('add.question')} placeholderTextColor={colors.muted} multiline />
-          <TextInput style={field} value={answerText} onChangeText={(v) => { setAnswerText(v); setNote(null); }} placeholder={t('add.answer')} placeholderTextColor={colors.muted} multiline />
+          <TextInput style={field} value={answerText} onChangeText={(v) => { setAnswerText(v); setNote(null); }} placeholder={picture ? t('add.answerPic') : t('add.answer')} placeholderTextColor={colors.muted} multiline />
+          <PictureEditor
+            value={picture} uri={picture ? pictureUri({ image: picture.image, local_image: picture.local }, auth?.server) : null}
+            onChange={(v) => { setPicture(v); setNote(null); }} onDrawing={setDrawing}
+          />
           <Muted style={{ fontSize: 14 }}>{status}</Muted>
           <Pill title={t('card.save')} onPress={save} disabled={!changed} style={{ marginTop: 8 }} />
           <Pill title={card.in_pool ? t('card.resetProgress') : t('card.addToBlitz')} ghost onPress={toBlitz} />

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}Cards{% endblock %}</title>
     <script>
-        // Appearance: system / light / dark, remembered per browser.
+        // Appearance: system / light / dark / paper, remembered per browser.
         (function () {
             var a = 'system';
             try { a = localStorage.getItem('appearance') || 'system'; } catch (e) {}
@@ -17,6 +17,19 @@
     <link rel="stylesheet" href="{% static 'web/site.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}{% if user.is_authenticated and tab %} has-tabs{% endif %}">
+<div class="theme-row">
+    <details class="theme">
+        <summary title="{{ t.profile_appearance }}" aria-label="{{ t.profile_appearance }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+        </summary>
+        <div class="theme-menu">
+            <button type="button" data-theme-choice="system"><span class="swatch system"></span>{{ t.appearance_system }}</button>
+            <button type="button" data-theme-choice="light"><span class="swatch light"></span>{{ t.appearance_light }}</button>
+            <button type="button" data-theme-choice="dark"><span class="swatch dark"></span>{{ t.appearance_dark }}</button>
+            <button type="button" data-theme-choice="paper"><span class="swatch paper"></span>{{ t.appearance_paper }}</button>
+        </div>
+    </details>
+</div>
 <main class="page">
     {% if messages %}
         <div class="toasts">{% for message in messages %}<div class="toast">{{ message }}</div>{% endfor %}</div>

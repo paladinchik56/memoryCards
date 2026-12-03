@@ -8,13 +8,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { MathText } from './math-text';
+import { CardPicture } from './picture';
+import type { Mask } from '@/lib/picture';
 import { Muted, Pill } from './ui';
 import { useSettings } from '@/lib/settings';
 
 const SWIPE = 110;
 
-export function FlashCard({ cardKey, question, answer, onAnswer, onRemove }: {
+export function FlashCard({ cardKey, question, answer, picture, onAnswer, onRemove }: {
   cardKey: string; question: string; answer: string; onAnswer: (correct: boolean) => void;
+  /** Picture card: shown on both sides, the masked areas covered on the question. */
+  picture?: { uri: string | null; masks: Mask[] } | null;
   /** Swipe down removes the card from the blitz (the button lives on the screen). */ onRemove?: () => void;
 }) {
   const { colors, t } = useSettings();
@@ -84,7 +88,16 @@ export function FlashCard({ cardKey, question, answer, onAnswer, onRemove }: {
           <Pressable style={st.inner} onPress={flip}>
             <Text style={[st.face, { color: colors.muted }]}>{(flipped ? t('blitz.answer') : t('blitz.question')).toUpperCase()}</Text>
             <ScrollView contentContainerStyle={st.textWrap}>
-              <MathText key={flipped ? 'a' : 'q'} text={flipped ? answer : question} style={st.text} />
+              {picture ? (
+                <View style={{ gap: 14, alignItems: 'center' }}>
+                  {(flipped ? answer : question) ? (
+                    <MathText key={flipped ? 'a' : 'q'} text={flipped ? answer : question} style={{ ...st.text, fontSize: 19, lineHeight: 26 }} fontSize={19} />
+                  ) : null}
+                  <CardPicture key={flipped ? 'pa' : 'pq'} uri={picture.uri} masks={picture.masks} covered={!flipped} maxHeight={height * 0.42} />
+                </View>
+              ) : (
+                <MathText key={flipped ? 'a' : 'q'} text={flipped ? answer : question} style={st.text} />
+              )}
             </ScrollView>
             {!flipped ? <Muted style={{ fontSize: 13 }}>{t('blitz.tapToFlip')}</Muted> : null}
           </Pressable>

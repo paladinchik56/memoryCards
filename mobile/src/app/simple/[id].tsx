@@ -13,6 +13,7 @@ import { Muted, Pill, Screen, TopBar } from '@/components/ui';
 import {
   addedCards, deleteRun, getAddedTopic, getCollection, getRun, saveRun, topicCards, type SimpleCard, type TopicRun,
 } from '@/lib/db';
+import { cardPicture } from '@/lib/picture';
 import { useSession } from '@/lib/session';
 import { useSettings } from '@/lib/settings';
 
@@ -31,7 +32,7 @@ export default function SimpleRun() {
   const { id, restart } = useLocalSearchParams<{ id: string; restart?: string }>();
   const db = useSQLiteContext();
   const { colors, t } = useSettings();
-  const { scheduleSync } = useSession();
+  const { scheduleSync, auth } = useSession();
   const [name, setName] = useState('');
   const [cards, setCards] = useState<Map<string, SimpleCard>>(new Map());
   const [run, setRun] = useState<Run | null>(null);
@@ -98,7 +99,7 @@ export default function SimpleRun() {
       ) : current ? (
         <>
           <Muted style={st.round}>{t('simple.pass', { n: run.round }).toUpperCase()}</Muted>
-          <FlashCard cardKey={`${run.round}:${position}`} question={current.question} answer={current.answer} onAnswer={onAnswer} />
+          <FlashCard cardKey={`${run.round}:${position}`} question={current.question} answer={current.answer} picture={cardPicture(current, auth?.server)} onAnswer={onAnswer} />
         </>
       ) : (
         <View style={st.result}>

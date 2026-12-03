@@ -152,6 +152,11 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
+# Card pictures (cards/images.py).
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+
 # Auth redirects
 # https://docs.djangoproject.com/en/6.1/ref/settings/#login-redirect-url
 

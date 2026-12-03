@@ -103,7 +103,7 @@ export default function Profile() {
       />
       <ChoiceSheet<Appearance>
         visible={picker === 'appearance'} title={t('profile.appearance')} selected={appearance} onClose={() => setPicker(null)}
-        choices={(['system', 'light', 'dark'] as Appearance[]).map((a) => ({ label: t(`appearance.${a}`), value: a }))} onPick={setAppearance}
+        choices={(['system', 'light', 'dark', 'paper'] as Appearance[]).map((a) => ({ label: t(`appearance.${a}`), value: a }))} onPick={setAppearance}
       />
       <ChoiceSheet<string | null>
         visible={picker === 'reminder'} title={t('profile.reminder')} selected={reminder} onClose={() => setPicker(null)}

@@ -45,8 +45,7 @@
         <span class="stamp wrong">{{ t.blitz_wrong|upper }}</span>
         <div class="face front">{{ t.blitz_question }}</div>
         <div class="face back">{{ t.blitz_answer }}</div>
-        <div class="text front">{{ card.question }}</div>
-        <div class="text back">{{ card.answer }}</div>
+        {% include 'web/_card_faces.html' %}
         <div class="hint">{{ t.blitz_flip }}</div>
     </div>
     {# Foggy until the card is first turned over; stays clear after that, also when it is turned back. #}

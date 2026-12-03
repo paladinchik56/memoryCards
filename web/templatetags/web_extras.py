@@ -16,3 +16,18 @@ def tt(strings, key):
 def fill(text, value):
     """{{ t.lib_cards_n|fill:5 }} — put `value` into the {placeholder} of a string."""
     return re.sub(r'\{\w+\}', str(value), str(text), count=1)
+
+
+@register.filter
+def pct(fraction):
+    """0.25 -> "25.0%" (picture mask coordinates)."""
+    try:
+        return f'{float(fraction) * 100:.2f}%'
+    except (TypeError, ValueError):
+        return '0%'
+
+
+@register.filter
+def media(name):
+    from cards.images import url
+    return url(name) or ''

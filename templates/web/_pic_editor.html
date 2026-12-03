@@ -1,0 +1,21 @@
+{% load web_extras %}{# Picture of a card + the areas hidden on the question side. Needs enctype="multipart/form-data". #}
+<div class="pic-editor" data-pic-editor>
+    <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+    <input type="hidden" name="masks" value="{{ masks_json }}">
+    <input type="hidden" name="image_op" value="keep">
+    <input type="hidden" name="uploaded" value="{{ image }}">
+    <button type="button" class="pic-add" data-pick{% if image %} hidden{% endif %}>
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>
+        <span>{{ t.pic_add }}</span><span class="muted small">{{ t.pic_paste }}</span>
+    </button>
+    <div class="pic-box"{% if not image %} hidden{% endif %}>
+        <div class="pic edit"><img src="{% if image %}{{ image|media }}{% endif %}" alt="" draggable="false"></div>
+        <div class="pic-help small muted">{{ t.pic_help }}</div>
+        <div class="pic-tools">
+            <button type="button" class="pill-btn" data-pick>{{ t.pic_replace }}</button>
+            <button type="button" class="pill-btn" data-clear>{{ t.pic_clear }}</button>
+            <button type="button" class="pill-btn" data-remove>{{ t.pic_remove }}</button>
+        </div>
+    </div>
+    <div class="error" data-pic-error hidden>{{ t.pic_bad }}</div>
+</div>

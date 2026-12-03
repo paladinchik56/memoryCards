@@ -27,6 +27,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from accounts.models import Profile, get_display_name, nickname_validator
+from cards import images
 from cards.models import Card, Collection, PoolEvent, ReviewLog, Tombstone, TopicRun, TopicSubscription
 from cards.scheduler import REQUIRED_CORRECT, STAGE_INTERVALS
 from cards.services import (
@@ -87,6 +88,8 @@ def _card_json(card):
         'uuid': str(card.uuid),
         'question': card.question,
         'answer': card.answer,
+        'image': card.image or None,
+        'masks': card.masks,
         'collection': str(card.collection.uuid) if card.collection_id else None,
         # Where a copy came from: lets the blitz filter by an added topic.
         'source_collection': str(card.source_collection.uuid) if card.source_collection_id else None,
@@ -212,7 +215,8 @@ def shared_collection(request, token):
         'is_owner': is_owner,
         'is_added': TopicSubscription.objects.filter(user=request.user, collection=collection).exists(),
         'cards': [
-            {'uuid': str(c.uuid), 'question': c.question, 'answer': c.answer, 'in_blitz': c.pk in in_blitz}
+            {'uuid': str(c.uuid), 'question': c.question, 'answer': c.answer, 'image': c.image or None,
+             'masks': c.masks, 'in_blitz': c.pk in in_blitz}
             for c in cards
         ],
     })
@@ -390,7 +394,17 @@ class _Push:
         changed_at = _datetime(item.get('content_updated_at'))
         question = (item.get('question') or '').strip() if isinstance(item.get('question'), str) else ''
         answer = (item.get('answer') or '').strip() if isinstance(item.get('answer'), str) else ''
-        if cu is None or changed_at is None or not question or not answer:
+        # Picture: absent = unchanged (older apps), null/"" = none, else a name
+        # returned by /api/images/ for this user.
+        # A copy of someone else's card keeps pointing at their file: unchanged is fine.
+        image = item.get('image', ...)
+        if cu is None or changed_at is None or not question:
+            return self.reject('card', cu, 'invalid')
+        existing = Card.objects.filter(uuid=cu).first()
+        if image not in (..., None, '') and not (existing and existing.image == image) and not images.owns(self.user, image):
+            return self.reject('card', cu, 'bad_image')
+        has_image = bool(image) if image is not ... else bool(existing and existing.image)
+        if not answer and not has_image:
             return self.reject('card', cu, 'invalid')
         if (Tombstone.KIND_CARD, cu) in self.tombstoned:
             return self.reject('card', cu, 'deleted')
@@ -402,12 +416,12 @@ class _Push:
             if collection is None and (Tombstone.KIND_COLLECTION, col_uuid) not in self.tombstoned:
                 return self.reject('card', cu, 'unknown_collection')
 
-        existing = Card.objects.filter(uuid=cu).first()
         if existing is None:
             # New cards made on the device: in the blitz unless they are a copy
             # into a topic (in_pool: false), due right away.
             Card.objects.create(
                 user=self.user, uuid=cu, question=question, answer=answer,
+                image=image if isinstance(image, str) else '', masks=images.clean_masks(item.get('masks')),
                 collection=collection, content_updated_at=changed_at,
                 in_pool=item.get('in_pool', True) is not False,
             )
@@ -415,6 +429,10 @@ class _Push:
             return self.reject('card', cu, 'not_owner')
         elif changed_at > existing.content_updated_at:
             existing.question, existing.answer, existing.collection = question, answer, collection
+            if image is not ...:
+                existing.image = image or ''
+            if 'masks' in item:
+                existing.masks = images.clean_masks(item['masks'])
             existing.content_updated_at = changed_at
             existing.save()
         self.touched_cards.add(cu)
@@ -499,11 +517,25 @@ def _added_topics(user):
         {
             'uuid': str(c.uuid), 'share_token': str(c.share_token), 'name': c.name,
             'description': c.description, 'tags': c.tags, 'owner': get_display_name(c.owner),
-            'cards': [{'uuid': str(k.uuid), 'question': k.question, 'answer': k.answer}
+            'cards': [{'uuid': str(k.uuid), 'question': k.question, 'answer': k.answer,
+                       'image': k.image or None, 'masks': k.masks}
                       for k in sorted(c.cards.all(), key=lambda k: k.created_at)],
         }
         for c in topics
     ]
+
+
+@api_view(['POST'])
+def upload_image(request):
+    """Store a card picture (multipart field `image`) and return its name.
+
+    The app uploads a picture first and then sends the name in the card's
+    `image` field through /sync/. Response: {image: name, url}.
+    """
+    name = images.save_upload(request.user, request.FILES.get('image'))
+    if name is None:
+        return Response({'error': 'bad_image'}, status=400)
+    return Response({'image': name, 'url': images.url(name)}, status=201)
 
 
 @api_view(['POST'])
@@ -514,7 +546,9 @@ def sync(request):
       since        ISO time from the previous sync's `server_time`; omit/null
                    for a first, full download
       collections  [{uuid, name, description, visibility, updated_at}]
-      cards        [{uuid, question, answer, collection, content_updated_at, in_pool?}]
+      cards        [{uuid, question, answer, collection, content_updated_at, in_pool?,
+                     image?, masks?}]  (image: name from /api/images/ or null;
+                     masks: [[x, y, w, h], ...] fractions of the picture)
                    (in_pool only matters when the card is created)
       collections also take `tags` (list of strings)
       reviews      [{uuid, card, correct, reviewed_at}]   -- each grading done

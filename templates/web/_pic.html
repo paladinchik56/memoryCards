@@ -1,0 +1,1 @@
+{% load web_extras %}<div class="pic{% if masked %} masked{% else %} shown{% endif %}"><img src="{{ card.image|media }}" alt="" draggable="false">{% for m in card.masks %}<span class="mask" style="left:{{ m.0|pct }};top:{{ m.1|pct }};width:{{ m.2|pct }};height:{{ m.3|pct }}"></span>{% endfor %}</div>

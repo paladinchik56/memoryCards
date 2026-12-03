@@ -6,10 +6,12 @@ import { useColorScheme } from 'react-native';
 
 import { LANGUAGES, translator, type Language, type T } from './i18n';
 
-export type Appearance = 'system' | 'light' | 'dark';
+export type Appearance = 'system' | 'light' | 'dark' | 'paper';
 
 const LIGHT = { bg: '#ffffff', fg: '#111111', muted: '#9a9a9a', line: '#ececec', soft: '#f5f5f4', dim: 'rgba(0,0,0,0.3)' };
 const DARK: typeof LIGHT = { bg: '#0e0e0f', fg: '#f2f2f2', muted: '#76767b', line: '#232326', soft: '#1a1a1c', dim: 'rgba(0,0,0,0.55)' };
+// "Paper": grey-brown like an old book page, mid-tone; same values as the website.
+const PAPER: typeof LIGHT = { bg: '#c9c0af', fg: '#2b241a', muted: '#5f5444', line: '#b3a893', soft: '#bfb5a2', dim: 'rgba(43,36,26,0.35)' };
 export type Colors = typeof LIGHT;
 
 type Settings = {
@@ -50,7 +52,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         setAppearanceState(a);
       },
       dark,
-      colors: dark ? DARK : LIGHT,
+      colors: appearance === 'paper' ? PAPER : dark ? DARK : LIGHT,
       t: translator(lang),
     }),
     [lang, appearance, dark],

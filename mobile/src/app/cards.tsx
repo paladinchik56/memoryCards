@@ -30,7 +30,7 @@ export default function Cards() {
           <View style={[st.row, { borderBottomColor: colors.line }]}>
             <View style={{ flex: 1 }}>
               <Muted style={st.topic}>{item.topic ?? t('lib.noTopic')}</Muted>
-              <Text style={[st.q, { color: colors.fg }]}>{mathToPlain(item.question)}</Text>
+              <Text style={[st.q, { color: colors.fg }]}>{item.image || item.local_image ? '▣ ' : ''}{mathToPlain(item.question)}</Text>
               <Muted style={st.a}>{mathToPlain(item.answer)}</Muted>
             </View>
             <Muted style={st.when}>{item.next_review_at <= now ? t('cards.now') : formatDuration(item.next_review_at - now, t)}</Muted>

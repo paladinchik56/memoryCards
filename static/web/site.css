@@ -6,8 +6,14 @@
 :root[data-theme="dark"] {
     --bg: #0e0e0f; --fg: #f2f2f2; --muted: #76767b; --line: #26262a; --soft: #1a1a1c; color-scheme: dark;
 }
+/* "Paper": a grey-brown page like an old book, mid-tone (neither light nor dark), serif type. */
+:root[data-theme="paper"] {
+    --bg: #c9c0af; --fg: #2b241a; --muted: #5f5444; --line: #b3a893; --soft: #bfb5a2; color-scheme: light;
+    --font: "Literata", "Noto Serif", Georgia, "Times New Roman", serif;
+}
+/* "System" = no data-theme attribute. */
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
+    :root:not([data-theme]) {
         --bg: #0e0e0f; --fg: #f2f2f2; --muted: #76767b; --line: #26262a; --soft: #1a1a1c; color-scheme: dark;
     }
 }
@@ -16,7 +22,7 @@
 html, body { margin: 0; }
 body {
     background: var(--bg); color: var(--fg);
-    font-family: Inter, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    font-family: var(--font, Inter, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif);
     font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased;
 }
 a { color: inherit; }
@@ -217,3 +223,54 @@ details.panel > summary::-webkit-details-marker { display: none; }
 .tab { flex: 0 1 180px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-decoration: none; color: var(--muted); font-size: 11px; font-weight: 500; padding: 4px 0; }
 .tab.on { color: var(--fg); }
 .tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Theme switcher: top-right corner on every page, signed in or not. On narrow
+   screens it sits in its own slim row so it never covers a page's header. */
+.theme { position: fixed; top: 14px; right: 18px; z-index: 50; }
+.theme > summary { list-style: none; cursor: pointer; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--soft); display: flex; align-items: center; justify-content: center; color: var(--fg); }
+.theme > summary::-webkit-details-marker { display: none; }
+.theme > summary:hover { border-color: var(--muted); }
+.theme > summary svg { width: 18px; height: 18px; }
+.theme-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 210px; background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.14); }
+.theme-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 10px; border: 0; background: none; color: var(--fg); font: inherit; font-size: 15px; border-radius: 12px; cursor: pointer; text-align: left; }
+.theme-menu button:hover { background: var(--soft); }
+.theme-menu button.on { font-weight: 700; }
+.theme-menu button.on::after { content: "✓"; margin-left: auto; }
+.swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); flex: none; }
+.swatch.system { background: linear-gradient(135deg, #ffffff 50%, #0e0e0f 50%); }
+.swatch.light { background: #ffffff; }
+.swatch.dark { background: #0e0e0f; }
+.swatch.paper { background: #c9c0af; }
+@media (max-width: 760px) {
+    .theme-row { display: flex; justify-content: flex-end; padding: 10px 16px 0; }
+    .theme { position: relative; top: 0; right: 0; }
+    .theme > summary { width: 34px; height: 34px; }
+    body.focus .page { height: calc(100dvh - 44px); min-height: 0; }
+}
+
+[hidden] { display: none !important; }
+
+/* Picture cards: the picture with the label areas covered (question) or outlined (answer). */
+.pic { position: relative; display: inline-block; max-width: 100%; line-height: 0; border-radius: 12px; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.pic img { display: block; max-width: 100%; height: auto; }
+.pic .mask { position: absolute; border-radius: 5px; }
+.pic.masked .mask { background: var(--fg); box-shadow: 0 0 0 2px var(--bg); }
+.pic.shown .mask { border: 2px dashed var(--fg); background: transparent; }
+.flashcard .text.with-pic { flex-direction: column; gap: 14px; font-size: 18px; padding: 8px 0; }
+.flashcard .with-pic .pic img { max-height: 46vh; width: auto; margin: 0 auto; }
+.flashcard .with-pic .pic { background: #fff; }
+.pic-mark { color: var(--muted); }
+
+.pic-editor { display: flex; flex-direction: column; gap: 10px; }
+.pic-add { display: flex; align-items: center; gap: 10px; justify-content: center; padding: 18px; border: 1px dashed var(--muted); border-radius: var(--radius); background: none; color: var(--fg); font: inherit; font-weight: 500; cursor: pointer; }
+.pic-add:hover { background: var(--soft); }
+.pic-add .ic { width: 20px; height: 20px; }
+.pic-add.drag { background: var(--soft); border-color: var(--fg); }
+.pic-box { display: flex; flex-direction: column; gap: 8px; }
+.pic.edit { cursor: crosshair; border: 1px solid var(--line); background: #fff; align-self: flex-start; touch-action: none; }
+.pic.edit .mask { background: rgba(17,17,17,.82); border: 2px solid #111; cursor: pointer; }
+.pic.edit .mask:hover { background: rgba(200,40,40,.75); }
+.pic.edit .mask.drawing { background: rgba(17,17,17,.35); border-style: dashed; }
+.pic-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill-btn { border: 1px solid var(--line); background: var(--soft); color: var(--fg); font: inherit; font-size: 14px; font-weight: 500; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.pill-btn:hover { border-color: var(--muted); }

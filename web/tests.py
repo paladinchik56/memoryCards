@@ -301,3 +301,54 @@ class ProfileTests(WebTestCase):
         self.assertEqual(self.alice.profile.nickname, 'alicia')
         self.assertTrue(self.alice.check_password('n3w-Passw0rd!'))
         self.assertEqual(self.client.get(reverse('web:profile')).status_code, 200)  # still logged in
+
+
+class PictureCardTests(WebTestCase):
+    PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
+
+    def setUp(self):
+        import tempfile
+        super().setUp()
+        self.media = tempfile.TemporaryDirectory()
+        self.settings_override = override_settings(MEDIA_ROOT=self.media.name)
+        self.settings_override.enable()
+
+    def tearDown(self):
+        self.settings_override.disable()
+        self.media.cleanup()
+
+    def post_card(self, **extra):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        data = {'question': 'Label the parts', 'answer': '', 'topic': '',
+                'image': SimpleUploadedFile('p.png', self.PNG), 'masks': '[[0.1, 0.1, 0.2, 0.1]]'}
+        data.update(extra)
+        return self.client.post(reverse('web:add'), data)
+
+    def test_add_picture_card_with_empty_answer(self):
+        self.post_card()
+        self.post_card()  # the same question is fine for picture cards
+        cards = Card.objects.filter(user=self.alice, question='Label the parts')
+        self.assertEqual(cards.count(), 2)
+        self.assertEqual(cards[0].masks, [[0.1, 0.1, 0.2, 0.1]])
+        self.assertTrue(cards[0].image.startswith(f'card_images/{self.alice.id}/'))
+
+    def test_blitz_covers_labels_on_the_question_only(self):
+        self.post_card()
+        html = self.client.get(reverse('web:blitz')).content.decode()
+        self.assertIn('class="pic masked"', html)
+        self.assertIn('class="pic shown"', html)
+        self.assertEqual(html.count('class="mask"'), 2)  # covered on the front, outlined on the back
+        self.assertIn('left:10.00%;top:10.00%;width:20.00%;height:10.00%', html)
+
+    def test_not_a_picture_is_refused(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.post_card(image=SimpleUploadedFile('x.png', b'not a picture'))
+        self.assertFalse(Card.objects.filter(user=self.alice).exists())
+
+    def test_edit_removes_the_picture(self):
+        self.post_card()
+        card = Card.objects.get(user=self.alice)
+        self.client.post(reverse('web:card', args=[card.uuid]), {'op': 'save', 'question': 'Q', 'answer': 'A',
+                                                               'image_op': 'remove', 'masks': '[]'})
+        card.refresh_from_db()
+        self.assertEqual((card.image, card.masks, card.answer), ('', [], 'A'))

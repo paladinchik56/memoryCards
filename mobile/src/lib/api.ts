@@ -16,7 +16,7 @@ export type SharedTopic = {
   owner: string;
   is_owner: boolean;
   is_added: boolean;
-  cards: { uuid: string; question: string; answer: string; in_blitz: boolean }[];
+  cards: { uuid: string; question: string; answer: string; image: string | null; masks: number[][]; in_blitz: boolean }[];
 };
 export type User = { nickname: string; email: string };
 
@@ -61,6 +61,23 @@ export function createApi(server: string, token: string | null) {
         `shared/${shareToken}/take/`, 'POST', cards ? { target, cards } : { target },
       ),
     sync: (payload: object) => request<SyncResponse>('sync/', 'POST', payload),
+    /** Upload a card picture (local file URI); returns its server name for the card's `image`. */
+    uploadImage: async (uri: string): Promise<{ image: string }> => {
+      const ext = (uri.match(/\.(\w+)$/)?.[1] ?? 'jpg').toLowerCase();
+      const form = new FormData();
+      form.append('image', { uri, name: `picture.${ext}`, type: ext === 'jpg' ? 'image/jpeg' : `image/${ext}` } as unknown as Blob);
+      let res: Response;
+      try {
+        res = await fetch(`${base}/api/images/`, {
+          method: 'POST', body: form, headers: { Accept: 'application/json', ...(token ? { Authorization: `Token ${token}` } : {}) },
+        });
+      } catch {
+        throw new ApiError(0, 'network');
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new ApiError(res.status, data?.error ?? 'http');
+      return data;
+    },
     subscribe: (shareToken: string, add: boolean) =>
       request<{ is_added: boolean }>(`shared/${shareToken}/subscribe/`, add ? 'POST' : 'DELETE'),
     addToBlitz: (shareToken: string, cards: string[], reset: string[]) =>
@@ -88,6 +105,8 @@ export type ServerCard = {
   next_review_at: string;
   content_updated_at: string;
   created_at: string;
+  image?: string | null;
+  masks?: number[][];
 };
 
 export type SyncResponse = {
@@ -96,7 +115,7 @@ export type SyncResponse = {
   cards: ServerCard[];
   topic_runs: { collection: string; round: number; queue: string[]; wrong: string[]; round_total: number; correct_count: number; updated_at: string }[];
   added_topics: { uuid: string; share_token: string; name: string; description: string; tags: string[]; owner: string;
-                  cards: { uuid: string; question: string; answer: string }[] }[];
+                  cards: { uuid: string; question: string; answer: string; image?: string | null; masks?: number[][] }[] }[];
   deleted: { kind: string; uuid: string }[];
   rejected: { kind: string; uuid: string | null; reason: string }[];
 };

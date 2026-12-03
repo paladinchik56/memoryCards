@@ -42,7 +42,7 @@
         {% for c, in_blitz in cards %}
         <tr{% if not selecting and is_owner %} class="link" data-href="{% url 'web:card' c.uuid %}"{% endif %}>
             {% if selecting %}<td class="check"><input type="checkbox" class="pick" name="cards" value="{{ c.uuid }}"></td>{% endif %}
-            <td>{{ c.question }}{% if in_blitz %}<div class="dot">● {{ t.lib_in_blitz }}</div>{% endif %}</td>
+            <td>{% if c.image %}<span class="pic-mark" title="{{ t.pic_card }}">▣</span> {% endif %}{{ c.question }}{% if in_blitz %}<div class="dot">● {{ t.lib_in_blitz }}</div>{% endif %}</td>
             <td class="a">{{ c.answer }}</td>
         </tr>
         {% endfor %}

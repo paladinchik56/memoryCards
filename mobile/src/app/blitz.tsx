@@ -16,13 +16,14 @@ import { afterAnswer, chooseNext, newState, type BlitzState } from '@/lib/blitz'
 import { addedTopics, answer, collections, countDue, dueCards, removeFromPool, type Card, type TopicFilter } from '@/lib/db';
 import { MAX_STAGE, STAGE_INTERVALS_S } from '@/lib/scheduler';
 import { formatDuration } from '@/lib/i18n';
+import { cardPicture } from '@/lib/picture';
 import { useSession } from '@/lib/session';
 import { useSettings } from '@/lib/settings';
 
 export default function Blitz() {
   const db = useSQLiteContext();
   const { colors, t } = useSettings();
-  const { scheduleSync } = useSession();
+  const { scheduleSync, auth } = useSession();
   const insets = useSafeAreaInsets();
 
   const [card, setCard] = useState<Card | null>(null);
@@ -82,7 +83,7 @@ export default function Blitz() {
 
       <View style={{ flex: 1 }}>
       {!loaded ? null : card ? (
-        <FlashCard cardKey={`${card.uuid}:${card.correct_count}:${card.next_review_at}`} question={card.question} answer={card.answer} onAnswer={(c) => void grade(c)} onRemove={() => void removeCurrent()} />
+        <FlashCard cardKey={`${card.uuid}:${card.correct_count}:${card.next_review_at}`} question={card.question} answer={card.answer} picture={cardPicture(card, auth?.server)} onAnswer={(c) => void grade(c)} onRemove={() => void removeCurrent()} />
       ) : (
         <View style={st.empty}>
           <Text style={[st.big, { color: colors.fg }]}>0</Text>

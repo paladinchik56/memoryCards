@@ -61,15 +61,17 @@ def apply_review(card, correct, reviewed_at=None, event_uuid=None, fixed_interva
 def copy_cards(user, source_cards, source_collection, target_collection):
     """Copy `source_cards` into `user`'s own cards (new rows, stage 0),
     skipping questions the user already has. Returns (added, skipped)."""
-    existing = set(Card.objects.filter(user=user).values_list('question', flat=True))
+    # Same question + same picture = the same card (picture cards often share a question).
+    existing = set(Card.objects.filter(user=user).values_list('question', 'image'))
     new_cards, seen = [], set()
     source_cards = list(source_cards)
     for card in source_cards:
-        if card.question in existing or card.question in seen:
+        key = (card.question, card.image)
+        if key in existing or key in seen:
             continue
-        seen.add(card.question)
+        seen.add(key)
         new_cards.append(Card(
-            user=user, question=card.question, answer=card.answer,
+            user=user, question=card.question, answer=card.answer, image=card.image, masks=card.masks,
             collection=target_collection, source_collection=source_collection,
         ))
     Card.objects.bulk_create(new_cards)
@@ -122,7 +124,7 @@ def add_foreign_to_pool(user, source_cards, reset_uuids=()):
             mine = Card.objects.filter(user=user, source_card=src).first()
         if mine is None:
             Card.objects.create(
-                user=user, question=src.question, answer=src.answer, collection=None,
+                user=user, question=src.question, answer=src.answer, image=src.image, masks=src.masks, collection=None,
                 source_collection=src.collection, source_card=src, in_pool=True,
             )
             added += 1
@@ -140,7 +142,7 @@ def add_foreign_to_pool(user, source_cards, reset_uuids=()):
 def copy_into_topic(user, source_cards, target):
     """Independent copies in one of the user's own topics, not in the blitz."""
     copies = [
-        Card(user=user, question=c.question, answer=c.answer, collection=target,
+        Card(user=user, question=c.question, answer=c.answer, image=c.image, masks=c.masks, collection=target,
              source_collection=c.collection, in_pool=False)
         for c in source_cards
     ]

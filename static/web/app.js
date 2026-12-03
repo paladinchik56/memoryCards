@@ -68,7 +68,7 @@
         document.addEventListener('keydown', (e) => {
             const tag = e.target.tagName;
             if (e.altKey || e.ctrlKey || e.metaKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
-            if (document.querySelector('details.filter[open]')) return;
+            if (document.querySelector('details.filter[open], details.theme[open]')) return;
             if (e.key === 'ArrowRight') { e.preventDefault(); send(true); }
             else if (e.key === 'ArrowLeft') { e.preventDefault(); send(false); }
             else if (e.key === 'ArrowDown') { e.preventDefault(); drop(); }
@@ -123,17 +123,99 @@
         el.addEventListener('click', (e) => { if (!window.confirm(el.dataset.confirm)) e.preventDefault(); });
     });
 
-    // Appearance (profile).
-    document.querySelectorAll('[data-appearance]').forEach((sel) => {
+    // Picture editor (add / edit card): choose, paste or drop a picture, then drag
+    // over the labels to mark the areas hidden on the question. Click a box to delete it.
+    document.querySelectorAll('[data-pic-editor]').forEach((ed) => {
+        const file = ed.querySelector('input[type=file]');
+        const masksInput = ed.querySelector('input[name=masks]');
+        const op = ed.querySelector('input[name=image_op]');
+        const add = ed.querySelector('.pic-add');
+        const box = ed.querySelector('.pic-box');
+        const pic = ed.querySelector('.pic.edit');
+        const img = pic.querySelector('img');
+        const err = ed.querySelector('[data-pic-error]');
+        let masks = [];
+        try { masks = JSON.parse(masksInput.value || '[]'); } catch (e) {}
+        const pct = (v) => (v * 100).toFixed(2) + '%';
+        const place = (el, m) => { el.style.left = pct(m[0]); el.style.top = pct(m[1]); el.style.width = pct(m[2]); el.style.height = pct(m[3]); };
+        const draw = () => {
+            pic.querySelectorAll('.mask').forEach((el) => el.remove());
+            masks.forEach((m, i) => {
+                const el = document.createElement('span');
+                el.className = 'mask';
+                place(el, m);
+                el.addEventListener('pointerdown', (e) => { e.stopPropagation(); masks.splice(i, 1); draw(); });
+                pic.appendChild(el);
+            });
+            masksInput.value = JSON.stringify(masks);
+        };
+        const show = (on) => { box.hidden = !on; add.hidden = on; };
+        const use = (f) => {
+            if (!f || !/^image\/(png|jpeg|webp|gif)$/.test(f.type) || f.size > 8 * 1024 * 1024) { err.hidden = false; return; }
+            err.hidden = true;
+            const dt = new DataTransfer(); dt.items.add(f); file.files = dt.files;
+            img.src = URL.createObjectURL(f);
+            op.value = 'keep'; masks = []; draw(); show(true);
+        };
+        ed.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => file.click()));
+        file.addEventListener('change', () => use(file.files[0]));
+        ed.querySelector('[data-clear]').addEventListener('click', () => { masks = []; draw(); });
+        ed.querySelector('[data-remove]').addEventListener('click', () => {
+            file.value = ''; img.removeAttribute('src'); op.value = 'remove'; masks = []; draw(); show(false);
+        });
+        document.addEventListener('paste', (e) => {
+            const item = [...(e.clipboardData || {}).items || []].find((i) => i.type.startsWith('image/'));
+            if (item) { e.preventDefault(); use(item.getAsFile()); }
+        });
+        add.addEventListener('dragover', (e) => { e.preventDefault(); add.classList.add('drag'); });
+        add.addEventListener('dragleave', () => add.classList.remove('drag'));
+        add.addEventListener('drop', (e) => { e.preventDefault(); add.classList.remove('drag'); use(e.dataTransfer.files[0]); });
+
+        let start = null, live = null;
+        const at = (e) => {
+            const r = img.getBoundingClientRect();
+            return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+        };
+        const rect = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
+        pic.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            start = at(e);
+            live = document.createElement('span');
+            live.className = 'mask drawing';
+            place(live, [start[0], start[1], 0, 0]);
+            pic.appendChild(live);
+            pic.setPointerCapture(e.pointerId);
+        });
+        pic.addEventListener('pointermove', (e) => { if (start) place(live, rect(start, at(e))); });
+        pic.addEventListener('pointerup', (e) => {
+            if (!start) return;
+            const m = rect(start, at(e));
+            start = null; live.remove(); live = null;
+            if (m[2] > 0.01 && m[3] > 0.01) masks.push(m.map((v) => Math.round(v * 10000) / 10000));
+            draw();
+        });
+        draw();
+    });
+
+    // Appearance: the theme button in the top-right corner of every page.
+    const theme = document.querySelector('details.theme');
+    if (theme) {
+        const buttons = theme.querySelectorAll('[data-theme-choice]');
+        const mark = (value) => buttons.forEach((b) => b.classList.toggle('on', b.dataset.themeChoice === value));
         let current = 'system';
         try { current = localStorage.getItem('appearance') || 'system'; } catch (e) {}
-        sel.value = current;
-        sel.addEventListener('change', () => {
-            try { localStorage.setItem('appearance', sel.value); } catch (e) {}
-            if (sel.value === 'system') document.documentElement.removeAttribute('data-theme');
-            else document.documentElement.setAttribute('data-theme', sel.value);
-        });
-    });
+        mark(current);
+        buttons.forEach((b) => b.addEventListener('click', () => {
+            const value = b.dataset.themeChoice;
+            try { localStorage.setItem('appearance', value); } catch (e) {}
+            if (value === 'system') document.documentElement.removeAttribute('data-theme');
+            else document.documentElement.setAttribute('data-theme', value);
+            mark(value);
+            theme.open = false;
+        }));
+        document.addEventListener('click', (e) => { if (theme.open && !theme.contains(e.target)) theme.open = false; });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') theme.open = false; });
+    }
 
     // Submit a form when its select changes (language).
     document.querySelectorAll('select[data-autosubmit]').forEach((s) => {

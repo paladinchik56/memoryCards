@@ -374,3 +374,65 @@ class TopicsFeaturesTests(ApiTestCase):
         self.assertEqual(ok.json()['nickname'], 'Alicia')
         self.alice.refresh_from_db()
         self.assertTrue(self.alice.check_password('n3w-Passw0rd!'))
+
+
+PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
+
+
+class PictureTests(ApiTestCase):
+    def setUp(self):
+        import tempfile
+        super().setUp()
+        self.media = tempfile.TemporaryDirectory()
+        self.settings_override = override_settings(MEDIA_ROOT=self.media.name)
+        self.settings_override.enable()
+
+    def tearDown(self):
+        self.settings_override.disable()
+        self.media.cleanup()
+
+    def upload(self, client=None, data=PNG, name='p.png'):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return (client or self.client).post(reverse('api:images'), {'image': SimpleUploadedFile(name, data)}, format='multipart')
+
+    def test_upload_then_sync_a_picture_card(self):
+        res = self.upload()
+        self.assertEqual(res.status_code, 201)
+        name = res.json()['image']
+        self.assertTrue(name.startswith(f'card_images/{self.alice.id}/'))
+        cu = str(uuid.uuid4())
+        data = self.sync(cards=[{'uuid': cu, 'question': 'Label the parts', 'answer': '', 'image': name,
+                                 'masks': [[0.1, 0.2, 0.3, 0.1], [0.9, 0.9, 0.5, 0.5], 'junk'],
+                                 'content_updated_at': timezone.now().isoformat()}])
+        self.assertEqual(data['rejected'], [])
+        card = Card.objects.get(uuid=cu)
+        self.assertEqual(card.image, name)
+        self.assertEqual(card.masks, [[0.1, 0.2, 0.3, 0.1], [0.9, 0.9, 0.1, 0.1]])
+        self.assertEqual(self.client.get('/media/' + name).status_code, 200)
+
+    def test_not_a_picture_is_refused(self):
+        self.assertEqual(self.upload(data=b'<html>hello</html>', name='x.png').status_code, 400)
+
+    def test_someone_elses_picture_name_is_rejected(self):
+        name = self.upload(client=self.as_user(self.bob)).json()['image']
+        data = self.sync(cards=[{'uuid': str(uuid.uuid4()), 'question': 'q', 'answer': 'a', 'image': name,
+                                 'content_updated_at': timezone.now().isoformat()}])
+        self.assertEqual(data['rejected'][0]['reason'], 'bad_image')
+
+    def test_empty_answer_needs_a_picture(self):
+        data = self.sync(cards=[{'uuid': str(uuid.uuid4()), 'question': 'q', 'answer': '',
+                                 'content_updated_at': timezone.now().isoformat()}])
+        self.assertEqual(data['rejected'][0]['reason'], 'invalid')
+
+    def test_copies_keep_the_picture(self):
+        name = self.upload(client=self.as_user(self.bob)).json()['image']
+        col = Collection.objects.create(owner=self.bob, name='Bio', visibility=Collection.VISIBILITY_PUBLIC)
+        Card.objects.create(user=self.bob, question='Label', answer='', image=name, masks=[[0, 0, .5, .5]], collection=col)
+        res = self.client.post(reverse('api:take', args=[col.share_token]), {}, format='json')
+        self.assertLess(res.status_code, 300, res.content)
+        mine = Card.objects.get(user=self.alice, question='Label')
+        self.assertEqual((mine.image, mine.masks), (name, [[0, 0, .5, .5]]))
+        # Editing the copy's text keeps the (other user's) picture.
+        data = self.sync(cards=[{'uuid': str(mine.uuid), 'question': 'Label it', 'answer': '', 'image': name,
+                                 'content_updated_at': timezone.now().isoformat()}])
+        self.assertEqual(data['rejected'], [])

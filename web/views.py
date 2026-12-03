@@ -2,6 +2,7 @@
 Library, Profile). Shared logic lives in cards/ (scheduler, blitz order,
 services); this module only does pages and forms."""
 import csv
+import json
 import random
 import uuid as uuid_lib
 from datetime import timedelta
@@ -20,7 +21,7 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
 from accounts.models import Profile, get_display_name, nickname_validator
-from cards import blitz
+from cards import blitz, images
 from cards.models import Card, Collection, ReviewLog, TopicRun, TopicSubscription
 from cards.scheduler import MAX_STAGE, REQUIRED_CORRECT, STAGE_INTERVALS, TEST_MODE_INTERVAL
 from cards.services import (
@@ -197,6 +198,24 @@ def blitz_undo(request):
     return redirect(_blitz_url(values, stages))
 
 
+def _posted_picture(request, current=''):
+    """(image, masks, error) from the picture editor (templates/web/_pic_editor.html)."""
+    upload = request.FILES.get('image')
+    if upload:
+        image = images.save_upload(request.user, upload)
+        if image is None:
+            return current, [], tr(request, 'pic_bad')
+    elif request.POST.get('image_op') == 'remove':
+        image = ''
+    else:
+        image = current
+    try:
+        masks = images.clean_masks(json.loads(request.POST.get('masks') or '[]')) if image else []
+    except ValueError:
+        masks = []
+    return image, masks, None
+
+
 @login_required
 def add_card(request):
     """Add a card (straight into the blitz). The form stays open and keeps the
@@ -204,26 +223,33 @@ def add_card(request):
     own = Collection.objects.filter(owner=request.user).order_by('name')
     nxt = _safe_next(request, '')
     topic_uuid = request.session.get('last_topic') or ''
-    error, question, answer = None, '', ''
+    error, question, answer, image, masks = None, '', '', '', []
     if request.method == 'POST':
         question = request.POST.get('question', '').strip()
         answer = request.POST.get('answer', '').strip()
         topic_uuid = request.POST.get('topic', '')
         topic = own.filter(uuid=topic_uuid).first() if topic_uuid else None
         request.session['last_topic'] = str(topic.uuid) if topic else ''
-        if not question or not answer:
+        # A picture uploaded with a form that came back with an error is kept.
+        uploaded = request.POST.get('uploaded', '')
+        image, masks, error = _posted_picture(request, uploaded if images.owns(request.user, uploaded) else '')
+        if error:
+            pass
+        elif not question or not (answer or image):
             error = tr(request, 'add_empty')
-        elif Card.objects.filter(user=request.user, question=question).exists():
+        # Picture cards often share a question ("Label the parts"): no duplicate check for them.
+        elif not image and Card.objects.filter(user=request.user, question=question, image='').exists():
             error = tr(request, 'add_duplicate')
         else:
-            Card.objects.create(user=request.user, question=question, answer=answer, collection=topic, in_pool=True)
+            Card.objects.create(user=request.user, question=question, answer=answer, image=image, masks=masks,
+                                collection=topic, in_pool=True)
             messages.success(request, tr(request, 'add_added'))
             if nxt:
                 return redirect(nxt)
             return redirect(reverse('web:add'))
     return render(request, 'web/add_card.html', {
         'tab': 'study', 'topics': own, 'topic_uuid': topic_uuid, 'error': error,
-        'question': question, 'answer': answer, 'next': nxt,
+        'question': question, 'answer': answer, 'next': nxt, 'image': image, 'masks_json': json.dumps(masks),
     })
 
 
@@ -237,7 +263,7 @@ def cards_list(request):
     )
     rows = [{
         'topic': (c.collection or c.source_collection).name if (c.collection_id or c.source_collection_id) else t['lib_no_topic'],
-        'question': c.question, 'answer': c.answer, 'when': _when(c, t, now), 'uuid': c.uuid, 'own_topic': bool(c.collection_id),
+        'question': c.question, 'answer': c.answer, 'image': c.image, 'when': _when(c, t, now), 'uuid': c.uuid, 'own_topic': bool(c.collection_id),
     } for c in cards]
     return render(request, 'web/cards.html', {'tab': 'study', 'rows': rows})
 
@@ -599,8 +625,12 @@ def card_detail(request, uuid):
         op = request.POST.get('op')
         if op == 'save':
             q, a = request.POST.get('question', '').strip(), request.POST.get('answer', '').strip()
-            if q and a:
-                card.question, card.answer, card.content_updated_at = q, a, timezone.now()
+            image, masks, error = _posted_picture(request, card.image)
+            if error:
+                messages.info(request, error)
+            elif q and (a or image):
+                card.question, card.answer, card.image, card.masks = q, a, image, masks
+                card.content_updated_at = timezone.now()
                 card.save()
                 messages.success(request, t['card_saved'])
             else:
@@ -615,7 +645,9 @@ def card_detail(request, uuid):
     status = tr(request, 'card_status', stage=card.stage + 1,
                 when=t['card_due_now'] if card.next_review_at <= now else tr(request, 'card_due_in', t=_when(card, t, now))) \
         if card.in_pool else t['card_not_in_blitz']
-    return render(request, 'web/card.html', {'tab': 'library', 'card': card, 'status': status, 'back': back})
+    return render(request, 'web/card.html', {
+        'tab': 'library', 'card': card, 'status': status, 'back': back, 'masks_json': json.dumps(card.masks),
+    })
 
 
 # ================================================================== profile

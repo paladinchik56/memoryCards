@@ -7,9 +7,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { PictureEditor } from '@/components/picture';
 import { ChoiceSheet } from '@/components/sheet';
 import { Chip, Muted, Pill, Screen, TopBar } from '@/components/ui';
-import { addCard, collections, DuplicateQuestion, getMeta, setMeta, type Collection } from '@/lib/db';
+import { addCard, collections, DuplicateQuestion, getMeta, setMeta, type Collection, type PictureDraft } from '@/lib/db';
 import { useSession } from '@/lib/session';
 import { useSettings } from '@/lib/settings';
 
@@ -22,6 +23,8 @@ export default function AddCard() {
   const [question, setQuestion] = useState('');
   const [answerText, setAnswerText] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  const [picture, setPicture] = useState<PictureDraft>(null);
+  const [drawing, setDrawing] = useState(false);
   const questionRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
@@ -40,12 +43,13 @@ export default function AddCard() {
   };
 
   const submit = async () => {
-    if (!question.trim() || !answerText.trim()) return setNote(t('add.empty'));
+    if (!question.trim() || !(answerText.trim() || picture)) return setNote(t('add.empty'));
     try {
-      await addCard(db, question, answerText, topic);
+      await addCard(db, question, answerText, topic, picture);
       scheduleSync();
       setQuestion('');
       setAnswerText('');
+      setPicture(null);
       setNote(t('add.added'));
       questionRef.current?.focus();
     } catch (e) {
@@ -59,7 +63,7 @@ export default function AddCard() {
     <Screen edges={['top', 'bottom']}>
       <TopBar left="x" onLeft={() => router.back()} title={t('add.title')} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled" scrollEnabled={!drawing}>
           <Chip title={topicName} icon="folder" active={!!topic} onPress={() => setChoosing(true)} />
           <View style={{ gap: 12, marginTop: 18 }}>
             <TextInput
@@ -68,8 +72,9 @@ export default function AddCard() {
             />
             <TextInput
               style={field} value={answerText} onChangeText={(v) => { setAnswerText(v); setNote(null); }}
-              placeholder={t('add.answer')} placeholderTextColor={colors.muted} multiline
+              placeholder={picture ? t('add.answerPic') : t('add.answer')} placeholderTextColor={colors.muted} multiline
             />
+            <PictureEditor value={picture} uri={picture?.local ?? null} onChange={(v) => { setPicture(v); setNote(null); }} onDrawing={setDrawing} />
           </View>
           <Pill title={t('add.submit')} onPress={submit} style={{ marginTop: 20 }} />
           {note ? <Text style={[st.note, { color: colors.fg }]}>{note}</Text> : <Muted style={st.note}> </Muted>}

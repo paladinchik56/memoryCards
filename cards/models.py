@@ -43,7 +43,15 @@ class Card(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='cards')
     question = models.TextField()
-    answer = models.TextField()
+    # Empty answer is allowed only for a picture card (the revealed picture is the answer).
+    answer = models.TextField(blank=True)
+    # Optional picture. With `masks` it is a "hide the labels" card: the question
+    # shows the picture with those areas covered, the answer shows it whole.
+    # Stored under card_images/<user id>/ (see cards/images.py); copies of a card
+    # share the same file.
+    image = models.CharField(max_length=200, blank=True, default='')
+    # [[x, y, w, h], ...] as fractions (0..1) of the picture's width / height.
+    masks = models.JSONField(default=list, blank=True)
     # Whether the card is in the user's blitz (the set of cards being learned).
     # A card can sit in a topic without being in the blitz.
     in_pool = models.BooleanField(default=True)

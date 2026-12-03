@@ -6,10 +6,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
 
+import type { Mask } from './picture';
 import { scheduleNextReview } from './scheduler';
 
 export const DB_NAME = 'cards.db';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 export async function migrate(db: SQLiteDatabase) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -65,6 +66,21 @@ export async function migrate(db: SQLiteDatabase) {
     await db.runAsync("DELETE FROM meta WHERE key = 'since'");
     version = 2;
   }
+  if (version === 2) {
+    // Card pictures (see picture.ts).
+    await db.execAsync(`
+      ALTER TABLE cards ADD COLUMN image TEXT;
+      ALTER TABLE cards ADD COLUMN masks TEXT NOT NULL DEFAULT '[]';
+      ALTER TABLE cards ADD COLUMN local_image TEXT;
+      ALTER TABLE cards ADD COLUMN image_dirty INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE added_cards ADD COLUMN image TEXT;
+      ALTER TABLE added_cards ADD COLUMN masks TEXT NOT NULL DEFAULT '[]';
+      ALTER TABLE added_cards ADD COLUMN local_image TEXT;
+    `);
+    // Pictures made on the website before this version: download everything again.
+    await db.runAsync("DELETE FROM meta WHERE key = 'since'");
+    version = 3;
+  }
   await db.execAsync(`PRAGMA user_version = ${version}`);
 }
 
@@ -83,13 +99,20 @@ export type Card = {
   next_review_at: number; // ms
   content_updated_at: string;
   created_at: string;
+  image: string | null;
+  masks: string; // JSON, see picture.ts
+  local_image: string | null;
+  image_dirty: number;
 };
+
+/** A picture being saved with a card: a local file (new or unchanged) + masks. null = no picture. */
+export type PictureDraft = { local: string | null; image: string | null; dirty: boolean; masks: Mask[] } | null;
 
 export type Collection = {
   uuid: string; name: string; description: string; visibility: string; tags: string; updated_at: string;
 };
 export type AddedTopic = { uuid: string; share_token: string; name: string; description: string; tags: string; owner: string };
-export type SimpleCard = { uuid: string; question: string; answer: string };
+export type SimpleCard = { uuid: string; question: string; answer: string; image: string | null; masks: string; local_image: string | null };
 
 /** Blitz filter: own topics match a card's topic, added topics match where a copy came from. */
 /** Blitz filter. Topics: any of them (none chosen = all topics). Stages: inclusive range,
@@ -249,32 +272,44 @@ export class DuplicateQuestion extends Error {}
 async function queueContent(db: SQLiteDatabase, uuid: string, extra: object = {}) {
   const c = await getCard(db, uuid);
   if (!c) return;
+  // A new picture travels as local_image and is uploaded by sync.ts, which then sets `image`.
   await enqueue(db, 'card', {
-    uuid, question: c.question, answer: c.answer, collection: c.collection, content_updated_at: c.content_updated_at, ...extra,
+    uuid, question: c.question, answer: c.answer, collection: c.collection, content_updated_at: c.content_updated_at,
+    image: c.image_dirty ? undefined : c.image, local_image: c.image_dirty ? c.local_image : null,
+    masks: JSON.parse(c.masks || '[]'), ...extra,
   });
 }
 
+const pictureColumns = (pic: PictureDraft) => [
+  pic?.image ?? null, JSON.stringify(pic?.masks ?? []), pic?.local ?? null, pic?.dirty ? 1 : 0,
+] as const;
+
 /** Add a new own card by hand (it goes straight into the blitz). */
-export async function addCard(db: SQLiteDatabase, question: string, answerText: string, collection: string | null) {
+export async function addCard(db: SQLiteDatabase, question: string, answerText: string, collection: string | null, pic: PictureDraft = null) {
   question = question.trim();
   answerText = answerText.trim();
-  const dup = await db.getFirstAsync('SELECT uuid FROM cards WHERE question = ?', question);
+  // Picture cards often share a question ("Label the parts"): no duplicate check for them.
+  const dup = !pic && await db.getFirstAsync('SELECT uuid FROM cards WHERE question = ? AND image IS NULL AND local_image IS NULL', question);
   if (dup) throw new DuplicateQuestion();
   const ts = now();
   const uuid = Crypto.randomUUID();
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      `INSERT INTO cards (uuid, question, answer, collection, next_review_at, content_updated_at, created_at, in_pool)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-      uuid, question, answerText, collection, Date.now(), ts, ts,
+      `INSERT INTO cards (uuid, question, answer, collection, next_review_at, content_updated_at, created_at, in_pool,
+                          image, masks, local_image, image_dirty)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+      uuid, question, answerText, collection, Date.now(), ts, ts, ...pictureColumns(pic),
     );
     await queueContent(db, uuid, { in_pool: true });
   });
 }
 
-export async function updateCard(db: SQLiteDatabase, uuid: string, question: string, answerText: string) {
+export async function updateCard(db: SQLiteDatabase, uuid: string, question: string, answerText: string, pic: PictureDraft = null) {
   await db.withTransactionAsync(async () => {
-    await db.runAsync('UPDATE cards SET question = ?, answer = ?, content_updated_at = ? WHERE uuid = ?', question.trim(), answerText.trim(), now(), uuid);
+    await db.runAsync(
+      'UPDATE cards SET question = ?, answer = ?, content_updated_at = ?, image = ?, masks = ?, local_image = ?, image_dirty = ? WHERE uuid = ?',
+      question.trim(), answerText.trim(), now(), ...pictureColumns(pic), uuid,
+    );
     await queueContent(db, uuid);
   });
 }
@@ -298,9 +333,10 @@ export async function copyCards(db: SQLiteDatabase, uuids: string[], collection:
       const copy = Crypto.randomUUID();
       const ts = now();
       await db.runAsync(
-        `INSERT INTO cards (uuid, question, answer, collection, next_review_at, content_updated_at, created_at, in_pool)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
-        copy, c.question, c.answer, collection, Date.now(), ts, ts,
+        `INSERT INTO cards (uuid, question, answer, collection, next_review_at, content_updated_at, created_at, in_pool,
+                            image, masks, local_image, image_dirty)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+        copy, c.question, c.answer, collection, Date.now(), ts, ts, c.image, c.masks, c.local_image, c.image_dirty,
       );
       await queueContent(db, copy, { in_pool: false });
     }
@@ -361,7 +397,7 @@ export const getAddedTopic = (db: SQLiteDatabase, uuid: string) =>
   db.getFirstAsync<AddedTopic>('SELECT * FROM added_topics WHERE uuid = ?', uuid);
 
 export const addedCards = (db: SQLiteDatabase, topic: string) =>
-  db.getAllAsync<SimpleCard>('SELECT uuid, question, answer FROM added_cards WHERE topic = ? ORDER BY position', topic);
+  db.getAllAsync<SimpleCard>('SELECT uuid, question, answer, image, masks, local_image FROM added_cards WHERE topic = ? ORDER BY position', topic);
 
 // ------------------------------------------------------------ topic runs
 

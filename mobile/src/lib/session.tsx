@@ -15,6 +15,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { ApiError, createApi, type Api } from './api';
 import { getMeta, setMeta, wipe } from './db';
+import { cachePictures } from './picture';
 import { syncOnce } from './sync';
 
 type Auth = { server: string; token: string; nickname: string };
@@ -97,6 +98,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSyncError(false);
         setLastSync(await getMeta(db, 'last_sync'));
         setRevision((r) => r + 1);
+        // Local copies of pictures, for studying offline; the screens reload once they are in.
+        if (auth) void cachePictures(db, auth.server).then(() => setRevision((r) => r + 1));
       } catch (e) {
         setSyncError(true);
         if (e instanceof ApiError && e.status === 401) await signOut();
@@ -107,7 +110,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
     inFlight.current = run;
     return run;
-  }, [api, db, signOut]);
+  }, [api, auth, db, signOut]);
 
   const scheduleSync = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);

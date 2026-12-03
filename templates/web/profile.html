@@ -29,14 +29,6 @@
             {% for code, name in languages %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}
         </select>
     </form>
-    <div class="row">
-        <div class="main title">{{ t.profile_appearance }}</div>
-        <select class="select" data-appearance>
-            <option value="system">{{ t.appearance_system }}</option>
-            <option value="light">{{ t.appearance_light }}</option>
-            <option value="dark">{{ t.appearance_dark }}</option>
-        </select>
-    </div>
 </div>
 
 <div class="section">{{ t.profile_account }}</div>

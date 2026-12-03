@@ -1,0 +1,9 @@
+{% comment %}Question / answer of the study card. A picture card shows the picture on both
+sides: with the marked areas (labels) covered on the question, whole on the answer.{% endcomment %}
+{% if card.image %}
+<div class="text front with-pic"><div class="pic-q">{{ card.question }}</div>{% include 'web/_pic.html' with masked=True %}</div>
+<div class="text back with-pic">{% if card.answer %}<div class="pic-q">{{ card.answer }}</div>{% endif %}{% include 'web/_pic.html' with masked=False %}</div>
+{% else %}
+<div class="text front">{{ card.question }}</div>
+<div class="text back">{{ card.answer }}</div>
+{% endif %}
