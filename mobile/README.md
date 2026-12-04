@@ -5,21 +5,22 @@ local SQLite database and syncs with the Django API (`/api/`) when online.
 
 ## Run on a phone (development)
 
-Easiest — from the repo root, with Docker (server + Expo, QR code in the logs):
+The app talks to the production server (`extra.defaultServer` in `app.json`,
+https://77-216-189-138.sslip.io), so only Expo has to run on this computer.
+From the repo root, with Docker (QR code in the logs):
 ```bash
-LAN_IP=<your-LAN-IP> DJANGO_ALLOWED_HOSTS=localhost,<your-LAN-IP> docker compose --profile mobile up
+LAN_IP=<your-LAN-IP> docker compose --profile mobile up mobile
 ```
+Without Docker: `npm install && npx expo start`.
 
-Without Docker:
+Wait for the QR code, then scan it with **Expo Go** (same Wi-Fi). The first
+load after starting Expo takes up to a minute (bundling + ~7 MB download).
 
-1. Start Django so the phone can reach it (same Wi-Fi):
-   ```bash
-   DJANGO_ALLOWED_HOSTS="<your-LAN-IP>,localhost" python manage.py runserver 0.0.0.0:8000
-   ```
-2. Start the app: `cd mobile && npm install && npx expo start`
+To test against a local Django instead, run `docker compose --profile mobile up`
+(adds `web` on :8000) and type `http://<your-LAN-IP>:8000` on the login screen.
 
-Then open **Expo Go** on the phone and scan the QR code. The login screen
-pre-fills `http://<computer IP>:8000`.
+The app syncs on start, when it comes back to the foreground, every minute
+while open, when the network returns and after local changes.
 
 ## Checks
 
@@ -33,4 +34,5 @@ npm run typecheck
 - `src/app/` — screens (Expo Router). `(tabs)/` = Study, Library, Profile.
 - `src/lib/scheduler.ts`, `blitz.ts` — ports of `cards/scheduler.py`, `cards/blitz.py`; keep in step.
 - `src/lib/db.ts` — local schema and queries; `sync.ts` — push outbox / pull changes.
+- `src/app/import/`, `ai-settings.tsx` — AI import (online only; server API in `importer/api.py`).
 - `src/lib/i18n.ts` — all UI strings (ru, en).
