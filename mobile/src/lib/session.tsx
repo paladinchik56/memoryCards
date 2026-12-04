@@ -12,6 +12,7 @@ import * as Network from 'expo-network';
 import * as SecureStore from 'expo-secure-store';
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
 import { ApiError, createApi, type Api } from './api';
 import { getMeta, setMeta, wipe } from './db';
@@ -48,6 +49,7 @@ export class OtherAccountData extends Error {
   }
 }
 const KEYS = { server: 'server', token: 'token', nickname: 'nickname' };
+const SYNC_EVERY_MS = 60_000;
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
@@ -117,14 +119,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     timer.current = setTimeout(() => void syncNow(), 3000);
   }, [syncNow]);
 
-  // Sync on login / app start, and again whenever the network comes back.
+  // Sync on login / app start, whenever the network comes back, when the app
+  // returns to the screen, and every minute while it is open — so changes made
+  // on the website (or another phone) show up without touching anything here.
   useEffect(() => {
     if (!api) return;
     void syncNow();
-    const sub = Network.addNetworkStateListener((state) => {
+    const net = Network.addNetworkStateListener((state) => {
       if (state.isConnected) void syncNow();
     });
-    return () => sub.remove();
+    let every: ReturnType<typeof setInterval> | null = null;
+    const startTimer = () => { every ??= setInterval(() => void syncNow(), SYNC_EVERY_MS); };
+    const stopTimer = () => { if (every) clearInterval(every); every = null; };
+    if (AppState.currentState === 'active') startTimer();
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'active') { void syncNow(); startTimer(); } else stopTimer();
+    });
+    return () => { net.remove(); app.remove(); stopTimer(); };
   }, [api, syncNow]);
 
   const signIn = useCallback(async (server: string, login: string, password: string, replace = false) => {
