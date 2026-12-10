@@ -30,6 +30,7 @@
         <button class="btn{% if is_added %} ghost{% endif %}" type="submit">{% if is_added %}{{ t.lib_remove_topic }}{% else %}{{ t.lib_add_topic }}{% endif %}</button>
     </form>
     {% endif %}
+    {% if is_owner %}<a class="btn" href="{% url 'web:add' %}{% if collection %}?topic={{ collection.uuid }}{% endif %}">+ {{ t.add_title }}</a>{% endif %}
     {% if cards %}<a class="btn ghost" href="?select=1">{% if is_owner %}{{ t.lib_edit_deck }}{% else %}{{ t.lib_select }}{% endif %}</a>{% endif %}
 </div>
 {% endif %}

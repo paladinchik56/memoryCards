@@ -223,6 +223,10 @@ def add_card(request):
     own = Collection.objects.filter(owner=request.user).order_by('name')
     nxt = _safe_next(request, '')
     topic_uuid = request.session.get('last_topic') or ''
+    # Opened from a topic page (?topic=<uuid>): that topic is chosen and ✕ goes back to it.
+    from_topic = own.filter(uuid=_as_uuid(request.GET.get('topic') or request.POST.get('from_topic'))).first()
+    if from_topic and request.method == 'GET':
+        topic_uuid = str(from_topic.uuid)
     error, question, answer, image, masks = None, '', '', '', []
     if request.method == 'POST':
         question = request.POST.get('question', '').strip()
@@ -246,10 +250,13 @@ def add_card(request):
             messages.success(request, tr(request, 'add_added'))
             if nxt:
                 return redirect(nxt)
+            if from_topic:
+                return redirect(reverse('web:add') + '?' + urlencode({'topic': from_topic.uuid}))
             return redirect(reverse('web:add'))
     return render(request, 'web/add_card.html', {
         'tab': 'study', 'topics': own, 'topic_uuid': topic_uuid, 'error': error,
         'question': question, 'answer': answer, 'next': nxt, 'image': image, 'masks_json': json.dumps(masks),
+        'from_topic': from_topic,
     })
 
 
@@ -509,12 +516,15 @@ def topic_edit(request, token=None):
         if not data['name']:
             error = tr(request, 'topic_name_required')
         else:
+            is_new = collection is None
             collection = collection or Collection(owner=request.user)
             collection.name = data['name'][:100]
             collection.description = data['description'][:700]
             collection.tags = _parse_tags(data['tags'])
             collection.visibility = data['visibility']
             collection.save()
+            if is_new:  # a new topic is empty: go straight to adding cards to it
+                return redirect(reverse('web:add') + '?' + urlencode({'topic': collection.uuid}))
             return redirect('web:topic', token=collection.share_token)
     return render(request, 'web/topic_form.html', {
         'tab': 'library', 'collection': collection, 'data': data, 'error': error,

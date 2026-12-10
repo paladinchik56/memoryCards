@@ -39,7 +39,11 @@ export default function TopicEdit() {
     const uuid = await saveCollection(db, id ?? null, { name: name.slice(0, 100), description: description.slice(0, 700), tags: tagList, visibility });
     scheduleSync();
     if (id) router.back();
-    else router.replace(`/library/topic/${uuid}`);
+    else {
+      // A new topic is empty: open it and go straight to adding cards (✕ there returns to the topic).
+      router.replace(`/library/topic/${uuid}`);
+      router.push({ pathname: '/add-card', params: { topic: uuid } });
+    }
   };
 
   const input = [st.input, { color: colors.fg, borderColor: colors.line }];

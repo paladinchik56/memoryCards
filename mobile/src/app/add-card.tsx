@@ -2,7 +2,7 @@
  * Add a card. It goes straight into the blitz. The form stays open after
  * adding and remembers the chosen topic, so many cards can be added in a row.
  */
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -16,6 +16,8 @@ import { useSettings } from '@/lib/settings';
 
 export default function AddCard() {
   const db = useSQLiteContext();
+  // Opened from a topic (`?topic=<uuid>` or `none`): that topic is chosen.
+  const { topic: fromTopic } = useLocalSearchParams<{ topic?: string }>();
   const { colors, t } = useSettings();
   const { scheduleSync } = useSession();
   const [topics, setTopics] = useState<Collection[]>([]);
@@ -31,10 +33,18 @@ export default function AddCard() {
     (async () => {
       const list = await collections(db);
       setTopics(list);
-      const last = await getMeta(db, 'last_topic');
-      if (last && list.some((c) => c.uuid === last)) setTopic(last);
+      if (fromTopic === 'none') {
+        setTopic(null);
+        await setMeta(db, 'last_topic', null);
+      } else if (fromTopic && list.some((c) => c.uuid === fromTopic)) {
+        setTopic(fromTopic);
+        await setMeta(db, 'last_topic', fromTopic);
+      } else {
+        const last = await getMeta(db, 'last_topic');
+        if (last && list.some((c) => c.uuid === last)) setTopic(last);
+      }
     })();
-  }, [db]);
+  }, [db, fromTopic]);
 
   const [choosing, setChoosing] = useState(false);
   const pick = (uuid: string | null) => {

@@ -141,6 +141,25 @@ class AddCardTests(WebTestCase):
         self.assertEqual((card.collection, card.in_pool), (topic, True))
         self.assertEqual(self.client.get(reverse('web:add')).context['topic_uuid'], str(topic.uuid))
 
+    def test_add_from_topic_keeps_that_topic(self):
+        topic = Collection.objects.create(owner=self.alice, name='T')
+        theirs = Collection.objects.create(owner=self.bob, name='B')
+        url = reverse('web:add') + f'?topic={topic.uuid}'
+        r = self.client.get(url)
+        self.assertEqual((r.context['topic_uuid'], r.context['from_topic']), (str(topic.uuid), topic))
+        self.assertContains(r, reverse('web:topic', args=[topic.share_token]))
+        r = self.client.post(reverse('web:add'), {'question': 'Q', 'answer': 'A', 'topic': str(topic.uuid), 'from_topic': str(topic.uuid)})
+        self.assertRedirects(r, url)
+        self.assertIsNone(self.client.get(reverse('web:add') + f'?topic={theirs.uuid}').context['from_topic'])
+        self.assertIsNone(self.client.get(reverse('web:add') + '?topic=junk').context['from_topic'])
+
+    def test_own_topic_has_add_button(self):
+        topic = Collection.objects.create(owner=self.alice, name='T')
+        add = reverse('web:add') + f'?topic={topic.uuid}'
+        self.assertContains(self.client.get(reverse('web:topic', args=[topic.share_token])), add)
+        theirs = Collection.objects.create(owner=self.bob, name='B', visibility='public')
+        self.assertNotContains(self.client.get(reverse('web:topic', args=[theirs.share_token])), reverse('web:add'))
+
     def test_add_from_blitz_returns_to_blitz(self):
         r = self.client.post(reverse('web:add'), {'question': 'Q', 'answer': 'A', 'next': '/blitz/'})
         self.assertRedirects(r, '/blitz/', fetch_redirect_response=False)
@@ -267,12 +286,15 @@ class LibraryTests(WebTestCase):
         self.assertTrue(Card.objects.filter(pk=self.k1.pk).exists())
 
     def test_create_and_edit_topic(self):
-        self.client.post(reverse('web:topic_new'), {'name': 'Neu', 'description': 'd', 'tags': 'a, b, a', 'visibility': 'public'})
+        r = self.client.post(reverse('web:topic_new'), {'name': 'Neu', 'description': 'd', 'tags': 'a, b, a', 'visibility': 'public'})
         topic = Collection.objects.get(name='Neu')
+        self.assertRedirects(r, reverse('web:add') + f'?topic={topic.uuid}')  # straight to adding cards
         self.assertEqual((topic.tags, topic.visibility), (['a', 'b'], 'public'))
         self.client.post(reverse('web:topic_edit', args=[topic.share_token]), {'name': 'Neu2', 'visibility': 'bogus'})
         topic.refresh_from_db()
         self.assertEqual((topic.name, topic.visibility), ('Neu2', 'private'))
+        r = self.client.post(reverse('web:topic_edit', args=[topic.share_token]), {'name': 'Neu3'})
+        self.assertRedirects(r, reverse('web:topic', args=[topic.share_token]))  # editing returns to the topic
         self.assertEqual(self.client.get(reverse('web:topic_edit', args=[self.theirs.share_token])).status_code, 404)
 
     def test_card_edit_reset_delete(self):

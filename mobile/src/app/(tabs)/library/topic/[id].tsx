@@ -89,8 +89,16 @@ export default function Topic() {
         selected={selected ?? undefined}
         onToggle={toggle}
         onPressCard={(c) => router.push(`/card/${c.uuid}`)}
-        header={selected || !cards.length ? null : (
-          <Pill title={t('lib.editDeck')} onPress={() => setSelected(new Set())} style={{ marginTop: 16, paddingVertical: 14 }} />
+        header={selected ? null : (
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+            <Pill
+              title={t('add.title')} icon="plus" style={{ flex: 1, paddingVertical: 14 }}
+              onPress={() => router.push({ pathname: '/add-card', params: { topic: id } })}
+            />
+            {cards.length ? (
+              <Pill title={t('lib.editDeck')} ghost onPress={() => setSelected(new Set())} style={{ flex: 1, paddingVertical: 14 }} />
+            ) : null}
+          </View>
         )}
         bottomPadding={selected ? 110 : 48}
       />
