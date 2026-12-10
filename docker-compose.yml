@@ -13,12 +13,6 @@ services:
       HOME: /tmp
       WEB_PORT: "${WEB_PORT:-8000}"
       LAN_IP: "${LAN_IP:-192.168.0.65}"
-      # AI import: the server's own key (optional; users can add theirs in the profile).
-      # Put AI_SERVER_KEY=... in a .env file next to this one, never in git.
-      AI_SERVER_PROVIDER: "${AI_SERVER_PROVIDER:-anthropic}"
-      AI_SERVER_KEY: "${AI_SERVER_KEY:-}"
-      AI_SERVER_MODEL: "${AI_SERVER_MODEL:-}"
-      AI_SERVER_DAILY_PAGES: "${AI_SERVER_DAILY_PAGES:-150}"
     # runserver prints http://0.0.0.0:8000/, which is not an address to open: show the real ones.
     command: >-
       sh -c 'python manage.py migrate --noinput &&

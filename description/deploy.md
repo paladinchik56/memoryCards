@@ -17,7 +17,7 @@
 
 Контейнеры (`deploy/docker-compose.yml`):
 - `web` — Django под gunicorn, наружу не открыт;
-- `caddy` — HTTPS. Отдаёт `/static/` и только две папки картинок (`/media/card_images/`, `/media/import_pages/`), всё остальное передаёт в Django.
+- `caddy` — HTTPS. Отдаёт `/static/` и папку картинок карточек (`/media/card_images/`), всё остальное передаёт в Django.
 
 Файрвол (ufw): открыты только 22, 80 и 443.
 
@@ -35,5 +35,4 @@ ssh root@77.216.189.138 'cd /srv/cards/app/deploy && docker compose --env-file /
 ## Полезное
 
 - Логи: `ssh root@77.216.189.138 'cd /srv/cards/app/deploy && docker compose --env-file /srv/cards/compose.env logs --tail 100 web'`
-- Ключ ИИ сервера: дописать `AI_SERVER_KEY=...` в `/srv/cards/.env`, затем выполнить `up -d` (как при обновлении).
 - Почта не настроена: код подтверждения при регистрации пишется в лог `web`. Чтобы письма уходили, нужен SMTP — добавить настройки почты в `.env`.

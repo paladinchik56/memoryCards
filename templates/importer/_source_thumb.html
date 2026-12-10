@@ -1,6 +1,0 @@
-{% load web_extras %}{# Page picture with the quote's boxes, or the text fragment with the quote marked. #}
-{% if page.image %}
-<div class="src-clip" data-clip><div class="src-page"><img src="{{ page.image|media }}" alt="" loading="lazy">{% for b in boxes %}<span class="hl" style="left:{{ b.0|pct }};top:{{ b.1|pct }};width:{{ b.2|pct }};height:{{ b.3|pct }}"></span>{% endfor %}</div></div>
-{% elif fragment %}
-<div class="src-text">{% if page.title %}<b>{{ page.title }}</b><br>{% endif %}{{ fragment.0 }}<mark>{{ fragment.1 }}</mark>{{ fragment.2 }}</div>
-{% endif %}

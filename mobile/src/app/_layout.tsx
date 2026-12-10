@@ -24,11 +24,6 @@ function Navigator() {
         <Stack.Screen name="account" />
         <Stack.Screen name="simple/index" />
         <Stack.Screen name="simple/[id]" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="import/index" />
-        <Stack.Screen name="import/[id]" />
-        <Stack.Screen name="import/card" />
-        <Stack.Screen name="import/source" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-        <Stack.Screen name="ai-settings" />
       </Stack>
     </>
   );

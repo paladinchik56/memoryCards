@@ -28,7 +28,6 @@ export default function Library() {
           <Row title={t('lib.mine')} subtitle={t('lib.topicsN', { n: mine })} onPress={() => router.push('/library/mine')} />
           <Row title={t('lib.added')} subtitle={t('lib.topicsN', { n: added })} onPress={() => router.push('/library/added')} />
           <Row title={t('lib.browse')} subtitle={t('lib.browseHint')} onPress={() => router.push('/library/browse')} />
-          <Row title={t('imp.libRow')} subtitle={t('imp.libHint')} onPress={() => router.push('/import')} />
         </View>
       </View>
     </Screen>

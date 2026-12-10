@@ -8,13 +8,13 @@
 		-Server
 	}
 
-	# Static files and card / import pictures straight from disk.
-	# Only these two media folders are public (file names are random).
+	# Static files and card pictures straight from disk.
+	# Only the card pictures folder is public (file names are random).
 	handle_path /static/* {
 		root * /srv/static
 		file_server
 	}
-	@media path /media/card_images/* /media/import_pages/*
+	@media path /media/card_images/*
 	handle @media {
 		uri strip_prefix /media
 		root * /srv/media

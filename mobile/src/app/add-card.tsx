@@ -5,7 +5,7 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { PictureEditor } from '@/components/picture';
 import { ChoiceSheet } from '@/components/sheet';
@@ -78,9 +78,6 @@ export default function AddCard() {
           </View>
           <Pill title={t('add.submit')} onPress={submit} style={{ marginTop: 20 }} />
           {note ? <Text style={[st.note, { color: colors.fg }]}>{note}</Text> : <Muted style={st.note}> </Muted>}
-          <Pressable onPress={() => router.push('/import')} style={{ alignItems: 'center', paddingVertical: 8 }}>
-            <Muted style={{ fontSize: 14 }}>{t('imp.addLink')} ›</Muted>
-          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
       <ChoiceSheet<string | null>

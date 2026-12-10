@@ -8,7 +8,4 @@
     <a class="row" href="{% url 'web:added' %}"><div class="main"><div class="title">{{ t.lib_added }}</div><div class="sub">{{ t.lib_topics_n|fill:added }}</div></div><span class="chev">›</span></a>
     <a class="row" href="{% url 'web:browse' %}"><div class="main"><div class="title">{{ t.lib_browse }}</div><div class="sub">{{ t.lib_browse_hint }}</div></div><span class="chev">›</span></a>
 </div>
-<div class="list">
-    <a class="row" href="{% url 'importer:new' %}"><div class="main"><div class="title">{{ t.lib_import }}</div><div class="sub">{{ t.lib_import_hint }}</div></div><span class="chev">›</span></a>
-</div>
 {% endblock %}
