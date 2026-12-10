@@ -27,10 +27,12 @@
 
 ```
 rsync -az --delete --exclude-from=deploy/rsync-exclude ./ root@77.216.189.138:/srv/cards/app/
-ssh root@77.216.189.138 'cd /srv/cards/app/deploy && docker compose --env-file /srv/cards/compose.env up -d --build'
+ssh root@77.216.189.138 'cd /srv/cards/app/deploy && docker compose --env-file /srv/cards/compose.env up -d --build web'
 ```
 
 `deploy/rsync-exclude` не пускает на сервер личное: «my content», `description/`, `.env`, `.mcp.json`, локальную базу и картинки, `.git`, `mobile/`. Миграции выполняются сами при запуске контейнера.
+
+**Caddy общий.** Через него же работают другие проекты на этом сервере (например, porovnu: блок в серверном Caddyfile и подключение Caddy к сети `porovnu_default`). Поэтому `deploy/Caddyfile` при обновлении не копируется (он в `rsync-exclude`), а перезапускается только `web`. Правки Caddyfile вносить прямо на сервере, сохранив копию, затем `docker exec deploy-caddy-1 caddy reload --config /etc/caddy/Caddyfile`. Не пересоздавать контейнер `caddy` без нужды: после этого его снова надо подключить к сетям других проектов (`docker network connect porovnu_default deploy-caddy-1`).
 
 ## Полезное
 
